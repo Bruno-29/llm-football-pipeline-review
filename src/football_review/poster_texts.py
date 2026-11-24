@@ -55,7 +55,7 @@ def main():
         if (prof[m]["Buried detection"]["n"] or 0) >= 10:
             bits.append(f"{pct(prof[m]['Buried detection']['score'])} buried")
         return f"{LABEL[m]} " + ", ".join(bits)
-    sparse_line = ("Groq-served models, hard-mode runs still in progress (free-tier limits): "
+    sparse_line = (""
                    + "; ".join(_core(m) for m in sparse) + ".") if sparse else ""
     T = {}
     T["subtitle"] = ("We planted verified bugs in real football-analytics code (StatsBomb data), fixed them, "
