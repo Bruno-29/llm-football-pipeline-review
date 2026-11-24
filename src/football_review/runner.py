@@ -1,0 +1,215 @@
+"""Independent review requests with raw-response persistence.
+
+Each request = (packet, model, repeat) in a fresh session. Outputs are written to
+results/raw/<role>/<request_id>.json and never overwritten once a response exists.
+Retries happen only for transport failures (process error, timeout, HTTP error,
+empty output) and every attempt is logged. Usage:
+
+    python -m football_review.runner --role development --repeats 1
+    python -m football_review.runner --role final --repeats 3
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import random
+import re
+import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import requests
+
+from football_review.contracts import sha256_text
+from football_review.data import REPO_ROOT
+
+PROMPTS = REPO_ROOT / "prompts"
+PACKETS = REPO_ROOT / "cases" / "packets"
+MANIFEST = REPO_ROOT / "cases" / "private" / "manifest.json"
+RAW = REPO_ROOT / "results" / "raw"
+NEUTRAL_CWD = Path.home() / ".cache" / "rvw"
+SEED = 20261124
+MAX_ATTEMPTS = 3
+
+MODELS = {
+    "claude-opus-5-5": {"route": "claude", "model": "claude-opus-5-5"},
+    "claude-haiku-5-5": {"route": "claude", "model": "claude-haiku-5-5"},
+    "qwen3-14b": {"route": "ollama", "model": "qwen3:14b", "think": True,
+                  "options": {"temperature": 0.6, "top_p": 0.95, "top_k": 20,
+                              "num_ctx": 16384, "num_predict": 8192}},
+    "gemma3-12b": {"route": "ollama", "model": "gemma3:12b",
+                   "options": {"temperature": 1.0, "top_p": 0.95, "top_k": 64,
+                               "num_ctx": 16384, "num_predict": 4096}},
+}
+
+
+def system_prompt() -> str:
+    return (PROMPTS / "system.txt").read_text().strip()
+
+
+def user_prompt(packet_text: str) -> str:
+    return (PROMPTS / "review_prompt.md").read_text().replace("{{PACKET}}", packet_text)
+
+
+def prompt_hash() -> str:
+    return sha256_text(system_prompt() + "\n---\n" + (PROMPTS / "review_prompt.md").read_text())
+
+
+# ------------------------------------------------------------------ adapters
+def call_claude(cfg: dict, prompt: str) -> dict:
+    NEUTRAL_CWD.mkdir(parents=True, exist_ok=True)
+    cmd = ["claude", "-p", "--safe-mode", "--model", cfg["model"], "--tools", "",
+           "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
+           "--system-prompt", system_prompt(), "--output-format", "json"]
+    t0 = time.time()
+    proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=900,
+                          cwd=NEUTRAL_CWD)
+    latency = time.time() - t0
+    if proc.returncode != 0 or not proc.stdout.strip():
+        raise RuntimeError(f"claude exit {proc.returncode}: {proc.stderr[-500:]}")
+    d = json.loads(proc.stdout)
+    if d.get("is_error"):
+        raise RuntimeError(f"claude is_error: {str(d.get('result'))[:500]}")
+    usage = d.get("usage", {})
+    return {"text": d.get("result", ""), "thinking": None, "latency_s": latency,
+            "model_reported": list(d.get("modelUsage", {}).keys()),
+            "input_tokens": usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0)
+            + usage.get("cache_read_input_tokens", 0),
+            "output_tokens": usage.get("output_tokens"),
+            "stop_reason": d.get("stop_reason"),
+            "list_price_equivalent_usd": d.get("total_cost_usd"),
+            "provider_session_id": d.get("session_id")}
+
+
+def call_ollama(cfg: dict, prompt: str) -> dict:
+    body = {"model": cfg["model"], "stream": False, "keep_alive": "30m",
+            "options": cfg["options"],
+            "messages": [{"role": "system", "content": system_prompt()},
+                         {"role": "user", "content": prompt}]}
+    if "think" in cfg:
+        body["think"] = cfg["think"]
+    t0 = time.time()
+    r = requests.post("http://localhost:11434/api/chat", json=body, timeout=2400)
+    latency = time.time() - t0
+    r.raise_for_status()
+    d = r.json()
+    msg = d.get("message", {})
+    if not msg.get("content", "").strip():
+        raise RuntimeError(f"empty content (done_reason={d.get('done_reason')})")
+    return {"text": msg.get("content", ""), "thinking": msg.get("thinking"),
+            "latency_s": latency, "model_reported": [d.get("model")],
+            "input_tokens": d.get("prompt_eval_count"), "output_tokens": d.get("eval_count"),
+            "stop_reason": d.get("done_reason"), "list_price_equivalent_usd": 0.0,
+            "provider_session_id": None}
+
+
+ADAPTERS = {"claude": call_claude, "ollama": call_ollama}
+
+
+# ------------------------------------------------------------------ parsing
+def parse_review(text: str) -> tuple[str, dict | None]:
+    """Lenient JSON extraction; the raw text is always kept unchanged."""
+    t = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t).strip()
+    for candidate in (t, t[t.find("{"): t.rfind("}") + 1] if "{" in t else ""):
+        try:
+            obj = json.loads(candidate)
+            if isinstance(obj, dict):
+                return ("ok" if candidate == t else "ok_extracted"), obj
+        except json.JSONDecodeError:
+            pass
+    return "malformed", None
+
+
+# ------------------------------------------------------------------ scheduling
+def build_schedule(role: str, repeats: int, models: list[str]) -> list[dict]:
+    manifest = json.loads(MANIFEST.read_text())
+    reqs = []
+    for row in manifest:
+        if row["role"] != role:
+            continue
+        for m in models:
+            for rep in range(1, repeats + 1):
+                reqs.append({"request_id": f"{row['packet_id']}__{m}__r{rep}",
+                             "packet_id": row["packet_id"], "model_id": m, "repeat": rep,
+                             "packet_sha256": row["packet_sha256"]})
+    random.Random(SEED).shuffle(reqs)
+    for i, r in enumerate(reqs):
+        r["schedule_position"] = i
+    return reqs
+
+
+_lock = threading.Lock()
+
+
+def run_request(req: dict, role: str) -> dict:
+    out_path = RAW / role / f"{req['request_id']}.json"
+    if out_path.exists():
+        rec = json.loads(out_path.read_text())
+        if rec["transport_status"] == "ok":
+            return rec
+    packet = (PACKETS / f"{req['packet_id']}.md").read_text()
+    if sha256_text(packet) != req["packet_sha256"]:
+        raise RuntimeError(f"packet hash mismatch for {req['packet_id']}")
+    cfg = MODELS[req["model_id"]]
+    prompt = user_prompt(packet)
+    attempts = []
+    result = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        started = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        try:
+            result = ADAPTERS[cfg["route"]](cfg, prompt)
+            attempts.append({"attempt": attempt, "started_utc": started, "status": "ok"})
+            break
+        except Exception as e:  # transport failure only
+            attempts.append({"attempt": attempt, "started_utc": started,
+                             "status": "transport_error", "error": str(e)[:1000]})
+            time.sleep(5 * attempt)
+    rec = {**req, "role": role, "prompt_sha256": prompt_hash(),
+           "request_sha256": sha256_text(prompt),
+           "model_config": {k: v for k, v in cfg.items()}, "attempts": attempts,
+           "transport_status": "ok" if result else "failed",
+           "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+    if result:
+        status, parsed = parse_review(result["text"])
+        rec.update({"raw_text": result["text"], "raw_thinking": result["thinking"],
+                    "response_sha256": sha256_text(result["text"]), "parse_status": status,
+                    "parsed": parsed, **{k: v for k, v in result.items()
+                                         if k not in ("text", "thinking")}})
+    with _lock:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(rec, indent=2))
+        print(f"[{rec['completed_utc']}] {req['request_id']} {rec['transport_status']} "
+              f"{rec.get('parse_status', '-')} {rec.get('latency_s', 0):.0f}s", flush=True)
+    return rec
+
+
+def run(role: str, repeats: int, models: list[str], claude_workers: int = 3) -> None:
+    sched = build_schedule(role, repeats, models)
+    (RAW / role).mkdir(parents=True, exist_ok=True)
+    (RAW / role / "_schedule.json").write_text(json.dumps(sched, indent=2))
+    claude_q = [r for r in sched if MODELS[r["model_id"]]["route"] == "claude"]
+    local_q = [r for r in sched if MODELS[r["model_id"]]["route"] == "ollama"]
+
+    def local_lane():
+        for r in local_q:  # one local model call at a time (single GPU)
+            run_request(r, role)
+
+    t = threading.Thread(target=local_lane)
+    t.start()
+    with ThreadPoolExecutor(max_workers=claude_workers) as ex:
+        list(ex.map(lambda r: run_request(r, role), claude_q))
+    t.join()
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--role", choices=["development", "final"], required=True)
+    ap.add_argument("--repeats", type=int, default=3)
+    ap.add_argument("--models", nargs="*", default=list(MODELS))
+    args = ap.parse_args()
+    run(args.role, args.repeats, args.models)
