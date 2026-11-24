@@ -197,3 +197,16 @@ not replace the four frozen core reviewers.
 Because Qwen3 14B (thinking) takes ~10.5 min per review on the study laptop, the local models
 run every extension packet once (1 run instead of 3) after the core collection, in the order
 E6, E7, E4, E5, E3, probe. Reported as single-run descriptive results.
+
+## E3s / E5s — short, verbatim method-only critique tasks (all five reviewers)
+
+Registered 2026-11-24 before any E3s/E5s data. E3 and E5 packets exceed the Groq free-tier
+8k tokens-per-minute cap, so open-weight models cannot take them. E3s (~3k tokens: VAEP
+sections 3.1-4.2 verbatim + the verbatim §5.3 intended-use paragraph) and E5s (~4k tokens:
+verbatim xT method paragraphs + VAEP sections 3.1-4.2) keep only source text (no summaries
+written by the researchers, which could plant the insights being tested). Same review and judge
+prompts and reference lists as E3/E5 (no-web sentence included). All five analysed reviewers
+(Claude Opus, Claude Haiku, gpt-oss-120b, Qwen3.8 27B, gpt-oss-20b), 3 runs each; Groq models
+use max_completion_tokens 3400 to fit the cap. Primary: recall of the hidden L1-L4 (E3s) and
+of C1-C9 / hard C6, C8 (E5s), compared across the weak-to-strong model order. Claude results
+on E3/E5 (full text) vs E3s/E5s (short text) show the effect of context length.
