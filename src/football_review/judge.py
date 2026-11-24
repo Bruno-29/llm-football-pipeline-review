@@ -87,11 +87,27 @@ def normalise(labels: dict) -> dict:
     return lab
 
 
-def label_all(role: str, workers: int = 3, model: str = JUDGE_MODEL) -> pd.DataFrame:
+def in_sample(request_id: str, share: int = 4) -> bool:
+    """Deterministic 1-in-`share` sample (by hash) for the secondary judge."""
+    import hashlib
+
+    return int(hashlib.sha256(request_id.encode()).hexdigest(), 16) % share == 0
+
+
+def label_all(role: str, workers: int = 3, model: str = JUDGE_MODEL,
+              sample_only: bool = False) -> pd.DataFrame:
     man = _manifest()
     recs = [r for r in load_records(role) if r["transport_status"] == "ok"]
+    if sample_only:
+        recs = [r for r in recs if in_sample(r["request_id"])]
     with ThreadPoolExecutor(workers) as ex:
-        rows = list(ex.map(lambda r: _judge_one(r, man, role, model), recs))
+        list(ex.map(lambda r: _judge_one(r, man, role, model), recs))
+    # The CSV always reflects every saved label for every collected response (not just this call).
+    rows = []
+    for r in load_records(role):
+        f = _judge_dir(role, model) / f"{r['request_id']}.json"
+        if r["transport_status"] == "ok" and f.exists():
+            rows.append(json.loads(f.read_text()))
     table = []
     for r in rows:
         if r["status"] == "failed" or r["labels"] is None:
@@ -184,9 +200,10 @@ if __name__ == "__main__":
     ap.add_argument("--role", default="final")
     ap.add_argument("--model", default=JUDGE_MODEL)
     ap.add_argument("--other", default=SECOND_JUDGE)
+    ap.add_argument("--sample-only", action="store_true")
     a = ap.parse_args()
     if a.cmd == "label":
-        label_all(a.role, model=a.model)
+        label_all(a.role, model=a.model, sample_only=a.sample_only)
     elif a.cmd == "sample":
         p = ANN / f"annotate_{a.role}_human.html"
         ANN.mkdir(parents=True, exist_ok=True)
