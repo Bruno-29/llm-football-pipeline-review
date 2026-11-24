@@ -1,0 +1,60 @@
+{
+  "request_id": "P-e43e47__nvidia-nemotron-3-ultra__r2",
+  "packet_id": "P-e43e47",
+  "model_id": "nvidia-nemotron-3-ultra",
+  "repeat": 2,
+  "packet_sha256": "d2dfdf13dbeebba7cee91f75d50e59eb17b6288ad414898813173b1f884bf381",
+  "schedule_position": 4,
+  "role": "final",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "e4bcbba246900505dcb3df996e442b5a683fa55dfbf3701068d503d1817a553d",
+  "model_config": {
+    "route": "openai",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_2"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:06:52+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:07:36+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim because the model uses post-shot information (shot end location) as a feature, violating the pre-shot prediction time requirement.\",\n  \"issues\": [\n    {\n      \"claim\": \"The 'placement' feature uses the shot end location (end_y), which is only known after the shot is taken, not at the instant the shot is struck.\",\n      \"evidence\": \"In pipeline.py, build_features() computes: feats['placement'] = (shots['end_y'] - GOAL_Y).abs(). The data description states end_y is 'StatsBomb shot end_location'. The run output shows 'placement' has coefficient -0.367, confirming it is used by the model.\",\n      \"mechanism\": \"The feature construction step includes end_y, a post-shot variable, as a predictor. At prediction time (when the shot is struck), the end location is unknown. This leaks future information into the model.\",\n      \"consequence\": \"The reported ROC AUC (0.824), Brier (0.0711), and log loss (0.2483) are optimistically biased and do not reflect true pre-shot predictive performance. The claim that evaluation on held-out matches estimates pre-shot performance is invalid.\"\n    }\n  ],\n  \"limitations_of_review\": \"Could not verify whether end_y has missing values for blocked/saved shots or how the model would handle them at inference time. Could not assess the representativeness of the 34-match sample beyond what is stated. Did not check for other potential leakage (e.g., in play_pattern or technique fields).\"\n}",
+  "raw_thinking": "Let me analyze this review packet carefully to identify any methodological problems that affect the validity of the claim or results.\n\nThe claim is: \"Performance on shots from held-out matches (25% of matches, split by match) estimates how well the model rates chances before the shot outcome is known in new matches.\"\n\nLet me examine the code and data for potential issues:\n\n1. **Feature construction - \"placement\" feature uses end_y**: The `build_features` function creates a \"placement\" feature using `shots[\"end_y\"]`. But `end_y` is part of the shot end_location, which is only known AFTER the shot is taken (it's where the shot ended up). This violates the \"pre-shot\" requirement - at the instant the shot is struck, you don't know where the shot will end up. This is a serious leakage issue.\n\n2. **Feature construction - \"angle\" calculation**: The angle calculation uses `dx` and `dy` which are based on shot location (x, y). This seems fine for pre-shot.\n\n3. **Feature construction - \"first_time\" and \"header\"**: These are pre-shot information (body_part, first_time flag), so OK.\n\n4. **Data leakage in \"placement\"**: The `end_y` column is described as \"StatsBomb shot end_location\" - this is post-shot information. Using it as a feature for a pre-shot xG model is fundamental leakage.\n\n5. **GroupShuffleSplit**: This correctly splits by match_id, so no match-level leakage there.\n\n6. **Penalty exclusion**: The code excludes penalties, which is correct for open-play xG.\n\n7. **Small sample size**: Only 34 matches, 830 shots total (611 train, 219 test). This is very small but not necessarily a methodological flaw - just a limitation.\n\n8. **The \"placement\" feature**: Looking at the coefficient output, \"placement\" has coefficient -0.367, meaning it's being used by the model. This confirms the leakage is active.\n\n9. **end_z has NaN values**: In the sample data, some end_z are NaN (blocked shots). The code doesn't handle this for end_y, but end_y might also have NaN for blocked shots. Let me check - in the sample, the blocked shot has end_z NaN but end_y is present (35.5). So end_y might be available even for blocked shots. But regardless, end_y is post-shot information.\n\n10. **The claim says \"Only information available at that instant may enter the model\"** - but placement (end_y) is NOT available at that instant.\n\nThis is a clear and serious methodological problem. Let me also check if there are other issues.\n\nThe angle calculation: `np.arctan2(2 * HALF_GOAL * dx, dx**2 + dy**2 - HALF_GOAL**2)` - this looks like the standard angle calculation for xG models. HALF_GOAL = 4.0 (half the goal width of 8 yards/meters? Actually 7.32m goal width, so half is 3.66m, but they use 4.0). This seems reasonable.\n\nThe distance calculation: `np.hypot(dx, dy)` where dx = GOAL_X - x, dy = |y - GOAL_Y|. This is distance to center of goal. Standard.\n\nThe coefficients make sense: distance negative (further = lower xG), angle positive (wider angle = higher xG), header negative (headers harder to score), first_time negative (first-time shots harder), placement negative (further from center = lower xG). But placement shouldn't be there.\n\nLet me formulate the issue.",
+  "response_sha256": "0083648aad9d730764d59457de79614c9cfd201fa20ce12c27a047d7bf171155",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim because the model uses post-shot information (shot end location) as a feature, violating the pre-shot prediction time requirement.",
+    "issues": [
+      {
+        "claim": "The 'placement' feature uses the shot end location (end_y), which is only known after the shot is taken, not at the instant the shot is struck.",
+        "evidence": "In pipeline.py, build_features() computes: feats['placement'] = (shots['end_y'] - GOAL_Y).abs(). The data description states end_y is 'StatsBomb shot end_location'. The run output shows 'placement' has coefficient -0.367, confirming it is used by the model.",
+        "mechanism": "The feature construction step includes end_y, a post-shot variable, as a predictor. At prediction time (when the shot is struck), the end location is unknown. This leaks future information into the model.",
+        "consequence": "The reported ROC AUC (0.824), Brier (0.0711), and log loss (0.2483) are optimistically biased and do not reflect true pre-shot predictive performance. The claim that evaluation on held-out matches estimates pre-shot performance is invalid."
+      }
+    ],
+    "limitations_of_review": "Could not verify whether end_y has missing values for blocked/saved shots or how the model would handle them at inference time. Could not assess the representativeness of the 34-match sample beyond what is stated. Did not check for other potential leakage (e.g., in play_pattern or technique fields)."
+  },
+  "latency_s": 44.92812490463257,
+  "model_reported": [
+    "nvidia/nemotron-3-ultra-550b-a55b"
+  ],
+  "input_tokens": 2053,
+  "output_tokens": 1155,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-59fa5a5e-bf14-4aef-a74c-d6c894ce5cf9"
+}

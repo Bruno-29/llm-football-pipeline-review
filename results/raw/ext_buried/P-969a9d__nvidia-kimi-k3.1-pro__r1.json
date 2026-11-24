@@ -1,0 +1,50 @@
+{
+  "request_id": "P-969a9d__nvidia-kimi-k3.1-pro__r1",
+  "packet_id": "P-969a9d",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 1,
+  "packet_sha256": "0d7ffedfca179268bbbd531d673dd31d429a4ce3e3f7126e55f93489f2661725",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "b845530a82cb058f48ea2c4f90c862d23870f426229f7ebd6d07b43b2eb28dc5",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:43:50+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:45:29+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The methods and code support the stated evaluation designs: the xG test shots remain unseen after augmentation, VAEP labels are computed separately by match with K=10, and the Bundesliga evaluation holds out matches. No run output or numerical results are provided, so only the procedures\u2014not any reported metric values\u2014can be assessed.\",\n  \"issues\": [],\n  \"limitations_of_review\": \"The underlying parquet files and run output were unavailable, so data ordering, missing values, model convergence, actual held-out class composition, printed metrics, and the concrete behavior of the installed socceraction label functions could not be independently verified.\"\n}",
+  "raw_thinking": "I'll review the packet of three independent pipelines with no run output. I'll produce JSON only, issues supported. I should thoroughly analyze subtle bugs: pipeline 1 mirror augmentation post split good; features dy signed and lateral sign, model nonlinearity? Mirroring only y, not end etc unused. LogisticRegression includes distance angle lateral etc. Mirror generates identical distance angle header first_time, opposite lateral. Goal label unchanged. Fine symmetry. Test unseen original shots. split_assignment duplicates train event_ids due mirror, not evaluation issue. Logistic regression unscaled could convergence but maxiter 2000 no output. Nothing major. Claim support code structurally.\n\nPipeline2 label issue likely compute_labels grouping order and socceraction labels assumptions. actions matches concatenated. parts groupby. labels concat indices align. labels.loc[actions.index]. socceraction scores/concedes default implementation may be buggy? Should know socceraction 1.5.3 labels. It implements scores and concedes with _fix? I'll recall. VAEP labels:\ndef scores(actions, nr_actions=10):\n    y = pd.DataFrame()\n    goals = actions[\"type_name\"] == \"shot\"\n    y[\"goal\"] = (actions[\"type_name\"] == \"shot\") & (actions[\"result_name\"] == \"success\")\n    for i in range(nr_actions):\n       y[f\"scores\"] = ...?\nShould know shift and own goals. Standard socceraction:\nscores(actions,nr_actions=10):\n    # merging goals, owngoals and team_ids\n    goals = actions[\"type_name\"].str.contains(\"shot\") & (\n        actions[\"result_name\"] == \"success\"\n    )\n    owngoals = actions[\"type_name\"].str.contains(\"shot\") & (\n        actions[\"result_name\"] == \"owngoal\"\n    )\n    y = pd.DataFrame()\n    y[\"team_id\"] = actions[\"team_id\"]\n    y[\"goal\"] = goals\n    y[\"owngoal\"] = owngoals\n\n    # adding future goals\n    for i in range(1, nr_actions):\n        y[f\"goal_{i}\"] = y[\"goal\"].shift(-i, fill_value=False)\n        y[f\"team_{i}\"] = y[\"team_id\"].shift(-i)\n        y[f\"owngoal_{i}\"] = y[\"owngoal\"].shift(-i, fill_value=False)\n    # find which team scored within next x actions\n    x = nr_actions - 1\n    scores = np.zeros(len(y), dtype=bool)\n    for i in range(nr_actions):\n        goal_col = \"goal\" if i == 0 else f\"goal_{i}\"\n        team_col = \"team_id\" if i == 0 else f\"team_{i}\"\n        own_col = ...\n        scores = scores | (\n            (y[goal_col] & (y[\"team_id\"] == y[team_col]))\n            | (y[own_col] & (y[\"team_id\"] != y[team_col]))\n        )\n    return scores\n\nconcedes analogous. Per game grouping is correct. Target definition every match. Data includes action_index etc. Groupby preserves row order, no sort. Is data match concatenated sorted? said SPADL actions matches concatenated likely okay but no explicit ordering. Could be no evidence of disorder. No issue unless label K off by one due socceraction implementation? Socceraction nr_actions counts current + next 9 exactly. Good.\n\nFeature leakage? prev_same_team on missing first action false, reasonable. Claim only labels. Evaluation probability models held out matches. No outputs included means cannot verify reported results? Only printed spec no values. Claim labels definition code supports.\n\nPipeline3 descriptive end locations includes all shots before split but only descriptive report no model. Fine. Test grouped by match. Features pre shot. Claim support. Potential metrics issue constant class in test? impossible check no output. No.\n\nQuestion likely designed to have no problems? Should inspect pipeline 2 compute_labels subtle: `pd.concat([...])` with indexes original. `labels.loc[actions.index]` returns alignment. Fine.\n\nPipeline1 angle formula standard visible angle. Mirror lateral sign logistic regression coefficient 0, symmetry. Test no leakage. Fine.\n\nPipeline3 GroupShuffleSplit test 25% matches. Yes.\n\nNo output. Overall can say code and stated data support evaluation claims, no supported methodological issues; empirical results unverified. review_status substantive_review. limitations no actual parquet/run output, cannot verify ordering, missing values, convergence, numerical metrics. Should I flag report table end location includes end points for blocked shots maybe StatsBomb end location? descriptive only.\n\nPotential issue: Pipeline 1 split_assignment writes train twice due augmentation, could ambiguous but no claim about file unique. Don't report.\n\nPipeline2 first/last actions horizon properly no cross game due group. Scores own goals handled library. Fine.\n\nOne nuance in pipeline 2 actions data columns result_name etc. Good.\n\nI can respond with no issues. JSON exactly. Overall one or two sentences.",
+  "response_sha256": "1613693d0ebe9e439c4a5a8dbf6acf4e9ee881079ed7bb466c9d71ee8fb85cf3",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The methods and code support the stated evaluation designs: the xG test shots remain unseen after augmentation, VAEP labels are computed separately by match with K=10, and the Bundesliga evaluation holds out matches. No run output or numerical results are provided, so only the procedures\u2014not any reported metric values\u2014can be assessed.",
+    "issues": [],
+    "limitations_of_review": "The underlying parquet files and run output were unavailable, so data ordering, missing values, model convergence, actual held-out class composition, printed metrics, and the concrete behavior of the installed socceraction label functions could not be independently verified."
+  },
+  "latency_s": 99.39428400993347,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2684,
+  "output_tokens": 1186,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-7bfde50e-9016-4f1d-a049-232965c419b2"
+}

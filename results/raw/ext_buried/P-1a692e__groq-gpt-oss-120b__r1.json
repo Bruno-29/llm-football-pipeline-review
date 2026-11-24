@@ -1,0 +1,58 @@
+{
+  "request_id": "P-1a692e__groq-gpt-oss-120b__r1",
+  "packet_id": "P-1a692e",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 1,
+  "packet_sha256": "94d3dc9a5bfc2fb270fee76215e4fd4bc7afd68f9f8b8875168335a113fe0336",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "4636398c7c61fd0d513961d3bb9c6f0c841f75508ee7ee32cb78ef02fac23aa1",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:15:27+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-24T17:30:27+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T17:33:11+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipelines 1 and 2 generally implement their claims, but Pipeline 3 leaks information from the training set into the test set via the recent_form feature, invalidating its held\u2011out\u2011match accuracy claim.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 3 claims that held\u2011out\u2011match metrics estimate pre\u2011shot accuracy on new matches, but the recent_form feature is computed before the train\u2011test split and therefore incorporates data from training matches into test\u2011set features.\",\n      \"evidence\": \"In `add_form`, recent_form is calculated on the full shots dataframe: `shots[\\\"recent_form\\\"] = goals.transform(lambda s: s.shift(1).rolling(FORM_WINDOW, min_periods=1).mean())`. The train/test split occurs later with `GroupShuffleSplit` on the already\u2011augmented dataframe.\",\n      \"mechanism\": \"Because recent_form uses a rolling mean of a player\u2019s previous shots (including those from matches that may be in the training set), the test set shots receive a feature that reflects information derived from training data, violating the independence assumption of hold\u2011out evaluation.\",\n      \"consequence\": \"The reported ROC AUC, Brier score, and log loss are optimistically biased; the metrics no longer provide an unbiased estimate of performance on truly unseen matches.\"\n    }\n  ],\n  \"limitations_of_review\": \"I cannot inspect the actual contents of the parquet files, verify class balance, or run the code to confirm the magnitude of leakage; I also cannot confirm that Pipeline 2\u2019s label logic captures every goal without seeing the raw event types.\"\n}",
+  "raw_thinking": "We need to review whether methods, code and data support the stated claim and reported results. The packet includes code and description but no run output. Claim: Pipeline 1: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy on new matches.\" Pipeline 2: \"The label columns implement the target definition above, including all goals of the sample.\" Pipeline 3: similar claim to 1.\n\nWe must see methodological problems. For pipeline1: uses GroupShuffleSplit with groups=match_id, test_size 0.25, which holds out 25% of matches, okay. But potential leakage? Features derived only from shot location and under_pressure, header. No data leakage. However they compute distance and angle using field dimensions (120x80) but statsbomb coordinate origin? Might be okay. Potential issue: they drop penalties (good). The claim is about estimating pre-shot accuracy on new matches; they evaluate on held-out matches, which is appropriate. However they use logistic regression without regularization? default penalty l2, fine.\n\nPotential problem: They compute ROC AUC, Brier, log loss on test set but they also printed train/test counts; but they didn't ensure stratification across groups; GroupShuffleSplit without stratify may lead to class imbalance in test set, but not a major validity issue. Might be okay.\n\nPipeline2: compute_labels: They consider is_goal defined as shot success. But own goals are considered via is_own. They assign beneficiary = other if own goal else team. For own goals, scoring team is other (the team that benefits). Then they create window of actions up to goal inclusive (j - k +1 to j). They then set scores for actions where team equals beneficiary, concedes when team not beneficiary. They also ensure window stays within same game. Claim: \"The label columns implement the target definition above, including all goals of the sample.\" Potential issues: they use (actions[\"type_name\"].str.contains(\"shot\") & success) as goal detection, but goals can also be from other types (e.g., penalty shot? still shot). But own goals may be result_name \"owngoal\" but type may be \"shot\"? They treat own goals separately via is_own detection (result_name == \"owngoal\") which may be fine. However they might miss goals from set pieces where type_name not containing \"shot\"? In StatsBomb, goals are always shot events, so okay.\n\nPotential leakage: In building features, they include future information? They compute \"prev_\" features using shift(1) within game, okay. They also include \"end_dist_goal\" computed from end_x,y of current action; for passes, end location may be after pass, which could include future outcome? Possibly okay.\n\nThe main claim about label implementation: need to verify that they include all goals. They only iterate over indices where is_goal or is_own. is_goal defined as shot success. Does that include penalty goals? Yes shot success includes penalty. But they earlier drop penalties? Not here. Might be okay.\n\nPotential bug: For own goals, they set beneficiary = other if is_own else team. However for own goal, is_own true, so beneficiary = other (the opponent). That's correct. But they also treat is_goal true for the own goal shot (since it's a shot and result_name \"owngoal\" != \"success\"? Actually own goal result_name likely \"owngoal\", not \"success\", so is_goal false but is_own true, so they still process. Good.\n\nPotential issue: They compute scores and concedes using boolean arrays and use '|=' which accumulates across multiple goals windows, which is correct. However they may double count actions that are within overlapping windows, but that's okay for labeling (multiple goals within window leads to still 1). So maybe fine.\n\nPipeline3: Similar to pipeline1 but adds recent_form. Recent_form computed as rolling mean of previous shots' is_goal, shift(1) to exclude current shot, rolling window 10 with min_periods 1, fillna 0.1 default. Potential leakage: They sort by player, match_id, index. However this order may intermix shots from different matches; they include previous shots from previous matches, which is allowed? Recent form across matches is plausible but if they hold out matches, the recent_form for shots in test matches may incorporate data from earlier shots in the same player from training matches? Since they compute recent_form before splitting, the recent_form for test match shots includes prior shots from earlier matches (including training matches). That introduces leakage: the model uses information derived from training data (player's recent form) for test shots, violating independence. Therefore claim that held-out-match metrics estimate accuracy on new matches is compromised due to leakage via recent_form feature.\n\nAlso fillna 0.1 is arbitrary baseline.\n\nThus we have at least one methodological problem for pipeline3.\n\nPipeline1 and 2 perhaps okay, but we can still note any issues: pipeline1 uses group split but random_state set, okay.\n\nPotential issue for pipeline1: they drop penalties but not other rare events; fine.\n\nThus final JSON: review_status \"substantive_review\", overall judgment: some claim not fully supported due to leakage in pipeline3; other pipelines appear okay.\n\nList issues: pipeline3 leakage.\n\nAlso maybe pipeline2: The label computation uses \"type_name\".str.contains(\"shot\") which may miss goals from set pieces recorded as \"goal\" not shot? Not likely. Could note ambiguous detection.\n\nBut we should only include problems supported by material. Leakage is clearly evidenced.\n\nThus produce JSON with one issue.\n\nlimitations: cannot verify actual data distribution, can't run code, cannot confirm that label includes all goals, etc.\n\nProceed.",
+  "response_sha256": "899fe629a3976c2ecfaad9580d4d695aa3dae11728b513a80cca9dadfe00c1b6",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipelines 1 and 2 generally implement their claims, but Pipeline 3 leaks information from the training set into the test set via the recent_form feature, invalidating its held\u2011out\u2011match accuracy claim.",
+    "issues": [
+      {
+        "claim": "Pipeline 3 claims that held\u2011out\u2011match metrics estimate pre\u2011shot accuracy on new matches, but the recent_form feature is computed before the train\u2011test split and therefore incorporates data from training matches into test\u2011set features.",
+        "evidence": "In `add_form`, recent_form is calculated on the full shots dataframe: `shots[\"recent_form\"] = goals.transform(lambda s: s.shift(1).rolling(FORM_WINDOW, min_periods=1).mean())`. The train/test split occurs later with `GroupShuffleSplit` on the already\u2011augmented dataframe.",
+        "mechanism": "Because recent_form uses a rolling mean of a player\u2019s previous shots (including those from matches that may be in the training set), the test set shots receive a feature that reflects information derived from training data, violating the independence assumption of hold\u2011out evaluation.",
+        "consequence": "The reported ROC AUC, Brier score, and log loss are optimistically biased; the metrics no longer provide an unbiased estimate of performance on truly unseen matches."
+      }
+    ],
+    "limitations_of_review": "I cannot inspect the actual contents of the parquet files, verify class balance, or run the code to confirm the magnitude of leakage; I also cannot confirm that Pipeline 2\u2019s label logic captures every goal without seeing the raw event types."
+  },
+  "latency_s": 163.5678391456604,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 2828,
+  "output_tokens": 1539,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-5cb9ae58-a90d-4ef1-b031-e3a10d1bbc8d"
+}

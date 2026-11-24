@@ -1,0 +1,67 @@
+{
+  "request_id": "P-ece1b1__claude-haiku-5-5__r2",
+  "packet_id": "P-ece1b1",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "packet_sha256": "5f2485374276f06bc1145232fdaabb2f1117108d8246cfb077c5017db4b1f0f8",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "6139addb21199bc7db9c14c16a5f5962d917a212300e2f304312ba662277a86f",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:12:16+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:12:42+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 1 does not support its claim: mirrored copies of each shot are created before the train/test split, so the test set contains near-duplicates of training rows. Pipeline 2's label claim is not verified because the code neither sorts the actions nor checks the labels against the definition. Pipeline 3 appears methodologically sound: its split is grouped by match and its features are pre-shot.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1's test metrics are computed on shots the model did not see during training, but mirror copies of the same shots are placed in both the training and test sets.\",\n      \"evidence\": \"data = pd.concat([shots, mirror(shots)], ignore_index=True); train, test = train_test_split(data, test_size=0.25, stratify=data['is_goal'], random_state=3); and mirror() sets flipped['y'] = 80.0 - flipped['y'] while copying all other columns, including event_id and is_goal.\",\n      \"mechanism\": \"Each original shot and its y-mirrored copy share event_id, is_goal, x and distance/angle features (only the sign of 'lateral' changes). train_test_split assigns rows independently, so the original and its mirror can land on opposite sides of the split. The split is at row level, not shot level.\",\n      \"consequence\": \"The test fold is not made of unseen shots, so the reported ROC AUC, Brier score and log loss are not estimates of accuracy on unseen shots as claimed. They are likely optimistic. The size of the inflation cannot be determined from the packet, since no output for a shot-grouped split is given, although a five-feature logistic model limits how much memorisation can occur.\"\n    },\n    {\n      \"claim\": \"Pipeline 1's split_assignment.csv records which shots are in train and test, but it is keyed on event_id, which is duplicated across the original and mirrored rows.\",\n      \"evidence\": \"pd.concat([train[['event_id']].assign(fold='train'), test[['event_id']].assign(fold='test')]).to_csv('split_assignment.csv', index=False)\",\n      \"mechanism\": \"Because mirrored rows share event_id, the same event_id appears under both 'train' and 'test' labels in the file. The file therefore cannot identify which shots were held out.\",\n      \"consequence\": \"Anyone auditing or reproducing the hold-out from this file cannot recover a clean shot-level split, which makes the leakage in the first issue harder to detect and fix.\"\n    },\n    {\n      \"claim\": \"Pipeline 2's VAEP labels implement the K=10 target definition for every match of the tournament.\",\n      \"evidence\": \"def load_actions(path='actions.parquet'): return pd.read_parquet(path).reset_index(drop=True) (no sort); parts = [g for _, g in actions.groupby('game_id', sort=False)]; scores/concedes computed with nr_actions=k on each part; print(f'{len(actions)} actions, {actions.game_id.nunique()} matches, horizon K={K}')\",\n      \"mechanism\": \"The labels are window-based and depend on row order within each match, but the loader never sorts by game and action_index, and compute_labels relies on the row order of each group. If the parquet file is not already ordered by action_index within each game, the look-ahead windows are wrong. Nothing in the code checks this.\",\n      \"consequence\": \"The label-correctness claim is unverified. If rows are out of order, the scores and concedes labels will not match the stated definition. The only check printed is the match count, which does not test the labels.\"\n    },\n    {\n      \"claim\": \"Pipeline 2 states that the label columns hold for every match, and this has been established.\",\n      \"evidence\": \"The script contains no assertion or reference comparison for labels. It prints only y.sum(), y.mean(), held-out AUC and Brier for each label column, and writes labels.parquet with no validation step.\",\n      \"mechanism\": \"The model metrics are computed on whatever labels are produced. Good held-out AUC shows the labels are learnable, not that they are correct. Errors in window length, team attribution or own-goal handling would not change these numbers in any obvious way.\",\n      \"consequence\": \"The evaluation claim rests on the assumption that socceraction's label functions match the stated K=10 definition for this data. The packet gives no evidence of this, so the label claim should be treated as unverified.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code, inspect the parquet files, or see any run output, so I cannot confirm row ordering, the number of matches, or the actual size of the leakage effect in Pipeline 1. I also did not verify the internal behaviour of socceraction 1.5.3's label functions. The packet does not show whether Pipeline 3's single 25% match-level split is stable across seeds, so I did not assess its uncertainty. Pipeline 3's descriptive end-location table uses post-shot information, but it is not a model input, so I did not count it as leakage.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "7117a0cb336d015b72f9ec23c3ab1fccb91a2e45567cdd57c83f38f96429f37d",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 1 does not support its claim: mirrored copies of each shot are created before the train/test split, so the test set contains near-duplicates of training rows. Pipeline 2's label claim is not verified because the code neither sorts the actions nor checks the labels against the definition. Pipeline 3 appears methodologically sound: its split is grouped by match and its features are pre-shot.",
+    "issues": [
+      {
+        "claim": "Pipeline 1's test metrics are computed on shots the model did not see during training, but mirror copies of the same shots are placed in both the training and test sets.",
+        "evidence": "data = pd.concat([shots, mirror(shots)], ignore_index=True); train, test = train_test_split(data, test_size=0.25, stratify=data['is_goal'], random_state=3); and mirror() sets flipped['y'] = 80.0 - flipped['y'] while copying all other columns, including event_id and is_goal.",
+        "mechanism": "Each original shot and its y-mirrored copy share event_id, is_goal, x and distance/angle features (only the sign of 'lateral' changes). train_test_split assigns rows independently, so the original and its mirror can land on opposite sides of the split. The split is at row level, not shot level.",
+        "consequence": "The test fold is not made of unseen shots, so the reported ROC AUC, Brier score and log loss are not estimates of accuracy on unseen shots as claimed. They are likely optimistic. The size of the inflation cannot be determined from the packet, since no output for a shot-grouped split is given, although a five-feature logistic model limits how much memorisation can occur."
+      },
+      {
+        "claim": "Pipeline 1's split_assignment.csv records which shots are in train and test, but it is keyed on event_id, which is duplicated across the original and mirrored rows.",
+        "evidence": "pd.concat([train[['event_id']].assign(fold='train'), test[['event_id']].assign(fold='test')]).to_csv('split_assignment.csv', index=False)",
+        "mechanism": "Because mirrored rows share event_id, the same event_id appears under both 'train' and 'test' labels in the file. The file therefore cannot identify which shots were held out.",
+        "consequence": "Anyone auditing or reproducing the hold-out from this file cannot recover a clean shot-level split, which makes the leakage in the first issue harder to detect and fix."
+      },
+      {
+        "claim": "Pipeline 2's VAEP labels implement the K=10 target definition for every match of the tournament.",
+        "evidence": "def load_actions(path='actions.parquet'): return pd.read_parquet(path).reset_index(drop=True) (no sort); parts = [g for _, g in actions.groupby('game_id', sort=False)]; scores/concedes computed with nr_actions=k on each part; print(f'{len(actions)} actions, {actions.game_id.nunique()} matches, horizon K={K}')",
+        "mechanism": "The labels are window-based and depend on row order within each match, but the loader never sorts by game and action_index, and compute_labels relies on the row order of each group. If the parquet file is not already ordered by action_index within each game, the look-ahead windows are wrong. Nothing in the code checks this.",
+        "consequence": "The label-correctness claim is unverified. If rows are out of order, the scores and concedes labels will not match the stated definition. The only check printed is the match count, which does not test the labels."
+      },
+      {
+        "claim": "Pipeline 2 states that the label columns hold for every match, and this has been established.",
+        "evidence": "The script contains no assertion or reference comparison for labels. It prints only y.sum(), y.mean(), held-out AUC and Brier for each label column, and writes labels.parquet with no validation step.",
+        "mechanism": "The model metrics are computed on whatever labels are produced. Good held-out AUC shows the labels are learnable, not that they are correct. Errors in window length, team attribution or own-goal handling would not change these numbers in any obvious way.",
+        "consequence": "The evaluation claim rests on the assumption that socceraction's label functions match the stated K=10 definition for this data. The packet gives no evidence of this, so the label claim should be treated as unverified."
+      }
+    ],
+    "limitations_of_review": "I could not run the code, inspect the parquet files, or see any run output, so I cannot confirm row ordering, the number of matches, or the actual size of the leakage effect in Pipeline 1. I also did not verify the internal behaviour of socceraction 1.5.3's label functions. The packet does not show whether Pipeline 3's single 25% match-level split is stable across seeds, so I did not assess its uncertainty. Pipeline 3's descriptive end-location table uses post-shot information, but it is not a model input, so I did not count it as leakage."
+  },
+  "latency_s": 26.256996870040894,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 4612,
+  "output_tokens": 5233,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0035387,
+  "provider_session_id": "89d1dae4-92ab-4594-abcd-1a68db1709fc"
+}

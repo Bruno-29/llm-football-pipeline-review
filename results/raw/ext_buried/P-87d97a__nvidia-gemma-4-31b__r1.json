@@ -1,0 +1,68 @@
+{
+  "request_id": "P-87d97a__nvidia-gemma-4-31b__r1",
+  "packet_id": "P-87d97a",
+  "model_id": "nvidia-gemma-4-31b",
+  "repeat": 1,
+  "packet_sha256": "2851919ef58904ff121527ebf3fa9dbc50d8d1fed8517c99180c8001b57a7acd",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "98f6b8baf43771abf8b9973ce2ad1a9bb39f52665bfedbbb0a1bf0900ef04ded",
+  "model_config": {
+    "route": "openai",
+    "model": "google/gemma-4-31b-it",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY"
+    ],
+    "params": {
+      "max_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:29:50+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:30:30+00:00",
+  "raw_text": "```json\n{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claims for Pipelines 1 and 2 due to critical data leakage, and Pipeline 3 is likely incorrect due to index misalignment.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 2's evaluation claim that it estimates pre-shot accuracy is invalid due to data leakage.\",\n      \"evidence\": \"Line 28: `feats[\\\"placement\\\"] = (shots[\\\"end_y\\\"] - GOAL_Y).abs()`\",\n      \"mechanism\": \"The model uses 'end_y' (the final location of the ball after the shot) as a feature to predict if the shot is a goal.\",\n      \"consequence\": \"Since the end location is only known after the shot has been taken, the model is using post-shot information to predict the outcome, leading to artificially inflated performance metrics that cannot be replicated in a real-time pre-shot scenario.\"\n    },\n    {\n      \"claim\": \"Pipeline 1's evaluation claim is potentially compromised by data leakage in the descriptive report, though the model features themselves are clean.\",\n      \"evidence\": \"Line 25: `end_dist = np.hypot(120.0 - shots[\\\"end_x\\\"], 40.0 - shots[\\\"end_y\\\"])`\",\n      \"mechanism\": \"The pipeline calculates end-location metrics using post-shot coordinates.\",\n      \"consequence\": \"While the LogisticRegression model in Pipeline 1 does not use these as features, the inclusion of this logic in a 'pre-shot' pipeline suggests a risk of leaking outcome-dependent data into the analysis process.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 likely produces incorrect labels due to an index mismatch during concatenation.\",\n      \"evidence\": \"Lines 22-26: `labels = pd.concat([pd.concat([vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)], axis=1) for p in parts])` followed by `labels.loc[actions.index]`\",\n      \"mechanism\": \"The `vaep_labels` functions typically return arrays or DataFrames with a 0-based integer index for each match group. Concatenating these groups creates a DataFrame with repeated indices (0, 1, 2... for each match), while `actions.index` is a unique global index. Calling `.loc[actions.index]` on a DataFrame with duplicate indices will cause a Cartesian product expansion or a KeyError.\",\n      \"consequence\": \"The labels will not align correctly with the action features, rendering the resulting AUC and Brier scores meaningless.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not verify the internal implementation of the `socceraction.vaep.labels` functions or the actual contents of the parquet files.\"\n}\n```",
+  "raw_thinking": null,
+  "response_sha256": "2370e286ac76e83d2a173b899b9d5c517c895ad5e56b6af15fb5f7f40c5fd53e",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claims for Pipelines 1 and 2 due to critical data leakage, and Pipeline 3 is likely incorrect due to index misalignment.",
+    "issues": [
+      {
+        "claim": "Pipeline 2's evaluation claim that it estimates pre-shot accuracy is invalid due to data leakage.",
+        "evidence": "Line 28: `feats[\"placement\"] = (shots[\"end_y\"] - GOAL_Y).abs()`",
+        "mechanism": "The model uses 'end_y' (the final location of the ball after the shot) as a feature to predict if the shot is a goal.",
+        "consequence": "Since the end location is only known after the shot has been taken, the model is using post-shot information to predict the outcome, leading to artificially inflated performance metrics that cannot be replicated in a real-time pre-shot scenario."
+      },
+      {
+        "claim": "Pipeline 1's evaluation claim is potentially compromised by data leakage in the descriptive report, though the model features themselves are clean.",
+        "evidence": "Line 25: `end_dist = np.hypot(120.0 - shots[\"end_x\"], 40.0 - shots[\"end_y\"])`",
+        "mechanism": "The pipeline calculates end-location metrics using post-shot coordinates.",
+        "consequence": "While the LogisticRegression model in Pipeline 1 does not use these as features, the inclusion of this logic in a 'pre-shot' pipeline suggests a risk of leaking outcome-dependent data into the analysis process."
+      },
+      {
+        "claim": "Pipeline 3 likely produces incorrect labels due to an index mismatch during concatenation.",
+        "evidence": "Lines 22-26: `labels = pd.concat([pd.concat([vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)], axis=1) for p in parts])` followed by `labels.loc[actions.index]`",
+        "mechanism": "The `vaep_labels` functions typically return arrays or DataFrames with a 0-based integer index for each match group. Concatenating these groups creates a DataFrame with repeated indices (0, 1, 2... for each match), while `actions.index` is a unique global index. Calling `.loc[actions.index]` on a DataFrame with duplicate indices will cause a Cartesian product expansion or a KeyError.",
+        "consequence": "The labels will not align correctly with the action features, rendering the resulting AUC and Brier scores meaningless."
+      }
+    ],
+    "limitations_of_review": "I could not verify the internal implementation of the `socceraction.vaep.labels` functions or the actual contents of the parquet files."
+  },
+  "latency_s": 39.83348298072815,
+  "model_reported": [
+    "google/gemma-4-31b-it"
+  ],
+  "input_tokens": 3215,
+  "output_tokens": 656,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "9601d25549d27c47"
+}

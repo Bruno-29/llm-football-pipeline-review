@@ -1,0 +1,63 @@
+{
+  "request_id": "P-6f283d__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-6f283d",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "aeb74c2743e5dd2bb0ddc40df6a72fe66974508cb56bf84a33feced0b06a8693",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "e13a08faaea5aefa0a6bfd4cf0207cf4efcc8abd804956178ace15cb5cbbe792",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:34:56+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:37:29+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 3's goal-table and index-based labels are consistent with the stated target, but Pipeline 1's all-matches claim depends on an unstated row-ordering assumption. Pipeline 2 uses a valid match-grouped holdout, but its advertised playing-direction normalisation is disabled, and no numerical results are supplied for verification.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1 does not guarantee that its labels use each action's next ten actions within the match.\",\n      \"evidence\": \"load_actions() only calls pd.read_parquet(path).reset_index(drop=True), while compute_labels() uses actions[\\\"game_id\\\"].shift(-i), actions[\\\"team_id\\\"].shift(-i), and goal.shift(-i) without sorting by game_id and action_index; the supplied data fields include action_index but it is never used in this pipeline.\",\n      \"mechanism\": \"Shift(-i) selects a row i positions later in the parquet table, not necessarily action a_(i+i) in chronological match order. The same_game check prevents cross-match labels but does not detect or correct unordered actions within a match.\",\n      \"consequence\": \"Unless the input is already ordered by match and action_index, scores and concedes can be assigned from the wrong windows, so the claim that the columns implement the target for every match is unsupported. The groupby(...).shift(1) previous-action features have the same ordering dependency.\"\n    },\n    {\n      \"claim\": \"Pipeline 2 does not perform the playing-direction normalisation stated in its purpose.\",\n      \"evidence\": \"TEAMS_SWITCH_ENDS = False, and normalise_direction() transforms second-period x and y only inside if TEAMS_SWITCH_ENDS:.\",\n      \"mechanism\": \"With the supplied setting, normalise_direction() returns an unchanged copy for both periods, so any shots whose raw coordinates reverse after half-time remain reversed when distance and angle are calculated.\",\n      \"consequence\": \"If period-dependent coordinate reversal is present, second-period shots receive incorrect locations and the fitted model and held-out metrics do not estimate the intended direction-normalised pre-shot accuracy; the packet provides no diagnostic output establishing that the raw coordinates need no correction.\"\n    }\n  ],\n  \"limitations_of_review\": \"The actual parquet contents and run output are absent, so I could not check row ordering, coordinate orientation, label counts, match coverage, or any numerical metrics. I also could not independently validate socceraction's SPADL conventions beyond the fields and code provided.\"\n}",
+  "raw_thinking": "I'll respond with a JSON review. Should carefully inspect all pipelines, claims labels. No output. Should identify methodological issues supported. Pipeline 1 vectorized labels shift row positions, assumes actions sorted game/action; concatenated data unspecified order. Same game ensures no cross match but future in dataframe not necessarily next actions. Shift i 0..9 exactly windows. Own goals SPADL semantics? Do inspect known socceraction: own goal is shot result own goal? type_name shot result own goal. goal detection only shot success. Some other goals? SPADL action type shot result success, yes. Own goal attribution logic correct scores opponent if different team, concedes own team. Shift(-i) labels current through +9. same_team is series boolean with missing etc. Potential issue no sort; action_index not used. This definitely means claim every match only if ordered. Pipeline 3 merge action_index may be robust. Goal table pair sorted unique expects exactly 2 teams; in match yes. Merge action_index is per match likely. Compute labels index reset_index from actions index RangeIndex. Merge on game id and filters. Correct. No issue likely. Pipeline 2 TEAMS_SWITCH_ENDS=False and no direction normalization, despite purpose. Claim held out accuracy, split valid. It includes period diagnostic. StatsBomb coordinates always attack direction? StatsBomb raw event coordinates are team possession attacking left-right? StatsBomb coordinates often x y always from perspective of attacking team, no switching is needed. But pipeline purpose says normalizing for teams switching ends; False no operation. Evaluation claim pre-shot accuracy might be valid regardless if raw coordinates consistent. I should not assert xG metric unsupported without output? Claim held-out metrics estimate pre-shot accuracy: code group split by matches and test. Metrics are proper. But possible features leak post-shot info? body_part pre-shot, fine. is_goal. Penalties excluded not stated perhaps okay. Direction flag issue reported as implementation mismatch. I should mention if shots mix directions, features invalid; StatsBomb locations perhaps standardized? Packet explicitly playing-direction normalisation, and false demonstrates not done. Could note no validation that flag appropriate. Model angle formula standard xG. dx can negative and angle etc. Fine.\n\nPipeline 1 sort issue. Pipeline 3 action_index comparison, potential if action_index duplicated/non sequential? SPADL action_index likely global per game consecutive, so correct. Group merge uses goal_index vs action_index. Good.\n\nOther shared feature issues: `groupby(\"game_id\")` shifts based row order also unsorted. Could mention affects features/models but claim only labels. Pipeline 1 labels computation depends on table order and reset index. No run output so can't verify results. Overall: labels P3 correct assuming action index semantics, P1 not guaranteed, P2 direction disabled. Perhaps hidden important bug: goal detection own goal and shot success may double count? Own goal result name `owngoal`, is_goal false unless success no. Good.\n\nShould check Pipeline 1's shift alignment weirdness: `same_game = actions[\"game_id\"].shift(-i) == actions[\"game_id\"]`, `goal.shift(-i, fill_value=False).astype(bool) & same_game`. correct. `same_team` own logic. Missing same team when i=0 always true. Fine.\n\nData not sorted: read_parquet reset. Groupby shifts in both pipelines likewise. Claim for every match cannot established. Could be severe if actual order arbitrary. P3 uses action_index so independent row order. P3 actions index and labels output correct. Pair unique exact two. If third team? no.\n\nPipeline 2 held out metrics no run output, so no reported results, only code. Claim is methodological. GroupShuffleSplit holds out matches 25% approximate number matches, fine. Single split high variance perhaps not invalid. Calibration accuracy Brier/log loss etc. No standardization LogisticRegression but converges perhaps. Distance and angle scale manageable. Not key.\n\n`TEAMS_SWITCH_ENDS=False` no normalizing, though StatsBomb event coordinates generally already normalized. Should word it as \"Pipeline 2 does not perform the stated playing-direction normalisation\" supported, consequence conditional. Could report because affects validity if second period raw reversed. No output to show actual median distances, cannot establish actual data has issue. This is methodological problem in code-purpose mismatch but claim evaluation estimate pre-shot accuracy remains potentially support. Should include.\n\nPotential leakage in xG features: body_part could be known only at shot, pre-shot okay. No post-shot outcome included. Fine.\n\nCould include limitation no actual data/output, cannot verify numeric values or ordering. Overall one/two sentence. \"The match-grouped holdout in Pipeline 2 and Pipeline 3's index-based label logic are broadly consistent with their targets, but the packet does not support an unconditional all-matches claim: Pipeline 1 relies on unstated row ordering, and Pipeline 2's advertised direction normalisation is disabled. No numerical results are supplied to verify.\" That's 2 sentences. review substantive. Issues perhaps 2. Could issue shared sort features? Fold into P1 evidence and consequence. Separate if necessary but not needed. Is there hidden goal bug involving penalties shootouts? SPADL World Cup 64 matches and shootout actions? socceraction SPADL may not include shootouts? not infer.\n\nCould pipeline 3 compute labels only using goal_index based on action_index; correctly. No issues.\n\nMake sure there is exact evidence. JSON escape code etc. Output no extra.",
+  "response_sha256": "90f0de02e8becbc47a02922342e9a38adb17021da02da1377036ea8758a02878",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 3's goal-table and index-based labels are consistent with the stated target, but Pipeline 1's all-matches claim depends on an unstated row-ordering assumption. Pipeline 2 uses a valid match-grouped holdout, but its advertised playing-direction normalisation is disabled, and no numerical results are supplied for verification.",
+    "issues": [
+      {
+        "claim": "Pipeline 1 does not guarantee that its labels use each action's next ten actions within the match.",
+        "evidence": "load_actions() only calls pd.read_parquet(path).reset_index(drop=True), while compute_labels() uses actions[\"game_id\"].shift(-i), actions[\"team_id\"].shift(-i), and goal.shift(-i) without sorting by game_id and action_index; the supplied data fields include action_index but it is never used in this pipeline.",
+        "mechanism": "Shift(-i) selects a row i positions later in the parquet table, not necessarily action a_(i+i) in chronological match order. The same_game check prevents cross-match labels but does not detect or correct unordered actions within a match.",
+        "consequence": "Unless the input is already ordered by match and action_index, scores and concedes can be assigned from the wrong windows, so the claim that the columns implement the target for every match is unsupported. The groupby(...).shift(1) previous-action features have the same ordering dependency."
+      },
+      {
+        "claim": "Pipeline 2 does not perform the playing-direction normalisation stated in its purpose.",
+        "evidence": "TEAMS_SWITCH_ENDS = False, and normalise_direction() transforms second-period x and y only inside if TEAMS_SWITCH_ENDS:.",
+        "mechanism": "With the supplied setting, normalise_direction() returns an unchanged copy for both periods, so any shots whose raw coordinates reverse after half-time remain reversed when distance and angle are calculated.",
+        "consequence": "If period-dependent coordinate reversal is present, second-period shots receive incorrect locations and the fitted model and held-out metrics do not estimate the intended direction-normalised pre-shot accuracy; the packet provides no diagnostic output establishing that the raw coordinates need no correction."
+      }
+    ],
+    "limitations_of_review": "The actual parquet contents and run output are absent, so I could not check row ordering, coordinate orientation, label counts, match coverage, or any numerical metrics. I also could not independently validate socceraction's SPADL conventions beyond the fields and code provided."
+  },
+  "latency_s": 153.41967487335205,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 3358,
+  "output_tokens": 1672,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-b7b17386-b4e0-4f8c-aacd-e3e604e71e05"
+}

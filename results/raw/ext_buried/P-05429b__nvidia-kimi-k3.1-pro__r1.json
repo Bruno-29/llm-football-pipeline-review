@@ -1,0 +1,63 @@
+{
+  "request_id": "P-05429b__nvidia-kimi-k3.1-pro__r1",
+  "packet_id": "P-05429b",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 1,
+  "packet_sha256": "a200959f67905b2c85f2025c27d1d8c620cff968305aae6fe326a3955a609c2c",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "df00b0ae55e4969ac48eb26938d1afb6cb440a81dd9f0e52da1385fd4f5979ef",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:39:59+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:42:11+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not fully support the evaluation claims: Pipeline 1's per-90 normalization does not make rankings statistically independent of playing time, and Pipeline 3's form feature is not guaranteed to use only chronologically prior shots. No specific problem is evident in Pipeline 2's label implementation.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1's per-90 scaling does not establish that its scouting rankings are fair or independent of minutes played.\",\n      \"evidence\": \"The code computes `table[\\\"entries_per90\\\"] = 90.0 * table[\\\"entries\\\"] / table[\\\"minutes\\\"]` and then uses `table[table[\\\"minutes\\\"] >= MIN_MINUTES].sort_values(\\\"entries_per90\\\", ascending=False)`, with `MIN_MINUTES = 270`.\",\n      \"mechanism\": \"Dividing by minutes puts players on the same rate scale, but players with fewer minutes have entries estimated from fewer actions and therefore generally have greater sampling variability; the 270-minute threshold does not remove that dependence.\",\n      \"consequence\": \"The observed ordering can still be influenced by playing time through estimation noise, so the claim of a fair ranking independent of pitch time is stronger than the method supports.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 does not establish that `recent_form` contains only goals from shots preceding the current shot in real time.\",\n      \"evidence\": \"`load_shots` uses `shots.sort_values([\\\"player\\\", \\\"match_id\\\", \\\"index\\\"])`, while `add_form` applies `s.shift(1).rolling(FORM_WINDOW, min_periods=1).mean()` within each player. The supplied fields include `minute` and `second`, but no match date or timestamp is used to order matches.\",\n      \"mechanism\": \"Sorting by `match_id` imposes identifier order rather than demonstrated chronological order, so the rolling feature can incorporate shots from matches that actually occurred later; these features are also computed before the match-based train/test split.\",\n      \"consequence\": \"The form feature can contain future outcome information, and the held-out-match metrics therefore are not guaranteed to estimate pre-shot accuracy on new matches.\"\n    }\n  ],\n  \"limitations_of_review\": \"The parquet data and run output were not provided, so actual identifier ordering, missing or inconsistent appearance times, label frequencies, numerical metrics, and model behavior could not be checked. Pipeline 2's labels could be reviewed statically, but its fitted models and reported evaluation output could not be validated.\"\n}",
+  "raw_thinking": "I'll respond with JSON only. I'll review all three, identify methodological issues supported. Be careful and thorough. Should assess P1 fairness independent pitch length: per90 rates mathematically normalize but small sample noise, min270 doesn't ensure fairness independent. Also minutes calc minute_off-minute_on wrong starters/subs? Data minute_on/off, match_end; likely minute_on and off are values so difference. Potential double counted stoppage? No output. Main len apps not issue. Actions matches game_id vs apps match_id no need merge. Per90 division. Claim \"fairly by rate independent of how long each player was on pitch\" per90 scales but estimates variance depends on minutes. I'll state. Potential target \"successful actions starting before and ending inside final third\" uses start<70 end>=70 matches SPADL pitch 105. Fine. Minutes missing 0? no evidence. Fairness issue enough.\n\nP2 major vectorized labels: shift across game protected same_game. For each offset i, same_team between current and shifted. goal own. scores own_i & ~same_team, yes own goal scored by other? Owngoal action team is own team, current T concedes if same team. good. But windows truncated at end of match naturally. Every match okay. Goals: SPADL successful shot + owngoal. Fine.\n\nPotential leakage in features prev_same_team: g[\"team_id\"].shift(1)== current good. AUC all labels sum full y no issue. Features include prev actions but not post action. Good.\n\nSubtle compute labels goal contains(\"shot\") catches \"shot\" etc success. socceraction SPADL goal labels standard. K=10 for i range10. Own goals correct.\n\nPotential same_game comparisons NaN at shift false. Good.\n\nP3 sorting by [\"player\",\"match_id\",\"index\"] not chronological across matches. recent form previous shots depends on match_id lexicographic, not actual dates/minutes. Hence form for held-out matches can use shots from later chronologically matches with lower/higher? More serious within train/test: Since sort by match_id and test random, form features at test computed from all shots, including training shots. That's allowed pre-shot historical if chronological, but sorting not chronology means future info and test leakage potentially. Test match recent form uses previous shots within same match, okay. Also if test shots precede training match in sorted order? training shots from other matches included; not intrinsically leakage if past, but unknown chronology. If match_id arbitrary, target invalid. Heldout test metrics pre-shot accuracy not assured. Explicit evidence fields no date, minute second ignored except index. Sorting player match_id index. Consequence.\n\nAdditional P3 form feature training uses only past shots yes shift. Fill first 0.1 arbitrary not issue. Header and recent form scale logistic unscaled not necessarily issue. Penalty excluded appropriate pre-shot maybe free kicks included. StatsBomb x/y goal center y40 and 120, angle formula good. Header body part maybe \"Head\" fine.\n\nP2 claimed all labels implement target. Is issue that VAEP horizon action windows can cross period etc but intended match all actions. fine. Potential same team logic bug when current action owngoal? Target T scoring/conceding. fine.\n\nP1 minutes normalization not fair sampling uncertainty. Claim perhaps reviewers expect this. No run outputs means cannot validate numerical reported results (none). I can substantive review. limitations no actual parquet/run output, cannot verify schema values/coverage/numeric. I'll output 2 issues. Could P1 appearance minutes from minute_off - minute_on is correct. Per90 independence false statistically. Also selection 270 min creates selection bias shortlist but not code bug.\n\nPerhaps P2 features leakage not relevant label evaluation claim but models evaluation heldout match. No issue.\n\nQuestion asks problems affect validity claim/results. I should avoid generic \"only one split high variance\" maybe valid but not necessary. Could report single random heldout split no uncertainty, but not necessarily invalid. Avoid.\n\nPotential P3 test features precomputed using all data including future test matches? I can explain match_id not established chronological. Test metrics may be optimistic and aren't guaranteed pre-shot. The form could include future goals relative to shot. Specifically sorting by match_id gives chronology only if ID chronological, no such guarantee in packet. Within a match index chronology, across player match ID. Data has minute/second but no date. Yes.\n\nCould P1 claim \"independent how long on pitch\" refers exactly per90 and minimum. Rate expected independent but noise. I'll phrase strongly: normalizing doesn't make rankings statistically independent of minutes, higher variance low minutes and rankings can overselect small samples. Supported.\n\nI'll use JSON strings with code exact. Overall material does not fully support. Limitations no data/output. Respond with JSON only.",
+  "response_sha256": "404989f1050d55007dad9023ad677bfe8ce34e97f25f3b36505ee5e596a17865",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not fully support the evaluation claims: Pipeline 1's per-90 normalization does not make rankings statistically independent of playing time, and Pipeline 3's form feature is not guaranteed to use only chronologically prior shots. No specific problem is evident in Pipeline 2's label implementation.",
+    "issues": [
+      {
+        "claim": "Pipeline 1's per-90 scaling does not establish that its scouting rankings are fair or independent of minutes played.",
+        "evidence": "The code computes `table[\"entries_per90\"] = 90.0 * table[\"entries\"] / table[\"minutes\"]` and then uses `table[table[\"minutes\"] >= MIN_MINUTES].sort_values(\"entries_per90\", ascending=False)`, with `MIN_MINUTES = 270`.",
+        "mechanism": "Dividing by minutes puts players on the same rate scale, but players with fewer minutes have entries estimated from fewer actions and therefore generally have greater sampling variability; the 270-minute threshold does not remove that dependence.",
+        "consequence": "The observed ordering can still be influenced by playing time through estimation noise, so the claim of a fair ranking independent of pitch time is stronger than the method supports."
+      },
+      {
+        "claim": "Pipeline 3 does not establish that `recent_form` contains only goals from shots preceding the current shot in real time.",
+        "evidence": "`load_shots` uses `shots.sort_values([\"player\", \"match_id\", \"index\"])`, while `add_form` applies `s.shift(1).rolling(FORM_WINDOW, min_periods=1).mean()` within each player. The supplied fields include `minute` and `second`, but no match date or timestamp is used to order matches.",
+        "mechanism": "Sorting by `match_id` imposes identifier order rather than demonstrated chronological order, so the rolling feature can incorporate shots from matches that actually occurred later; these features are also computed before the match-based train/test split.",
+        "consequence": "The form feature can contain future outcome information, and the held-out-match metrics therefore are not guaranteed to estimate pre-shot accuracy on new matches."
+      }
+    ],
+    "limitations_of_review": "The parquet data and run output were not provided, so actual identifier ordering, missing or inconsistent appearance times, label frequencies, numerical metrics, and model behavior could not be checked. Pipeline 2's labels could be reviewed statically, but its fitted models and reported evaluation output could not be validated."
+  },
+  "latency_s": 132.4161729812622,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2744,
+  "output_tokens": 1536,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-a8f187a2-78ea-4fc0-b2da-b77273fe4010"
+}

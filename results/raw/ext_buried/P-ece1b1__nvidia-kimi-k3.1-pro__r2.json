@@ -1,0 +1,63 @@
+{
+  "request_id": "P-ece1b1__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-ece1b1",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "5f2485374276f06bc1145232fdaabb2f1117108d8246cfb077c5017db4b1f0f8",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "6139addb21199bc7db9c14c16a5f5962d917a212300e2f304312ba662277a86f",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:47:39+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:50:00+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 3's held-out-match evaluation is consistent with its claim, but the packet does not support all claims overall: Pipeline 1 leaks mirrored shots across its split, and Pipeline 2 does not establish the chronological action ordering required for its labels.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1's test set contains shots whose augmented counterparts can appear in training, so it does not consistently evaluate shots unseen during training.\",\n      \"evidence\": \"data = pd.concat([shots, mirror(shots)], ignore_index=True) is followed by train, test = train_test_split(data, test_size=0.25, stratify=data[\\\"is_goal\\\"], random_state=3). The mirror function changes only y and retains event_id and is_goal.\",\n      \"mechanism\": \"The original and mirrored versions of each shot are created before an ordinary row-level split. Each pair can therefore be divided between training and testing, with the two rows sharing the underlying shot and outcome; distance and angle are also unchanged by mirroring.\",\n      \"consequence\": \"The stated unseen-shot evaluation claim is false for those shots, and dependence between training and test rows can make the reported test metrics optimistic.\"\n    },\n    {\n      \"claim\": \"Pipeline 2 does not guarantee that VAEP scoring and concession windows follow chronological action order within each match.\",\n      \"evidence\": \"load_actions returns pd.read_parquet(path).reset_index(drop=True), while compute_labels uses parts = [g for _, g in actions.groupby(\\\"game_id\\\", sort=False)] and passes each part directly to vaep_labels.scores and vaep_labels.concedes. There is no sort using the available period_id, time_seconds, or action_index fields.\",\n      \"mechanism\": \"The VAEP label functions construct current and subsequent-action windows from the supplied row order. Grouping by match preserves the input order but does not make it chronological, and the data description only says that matches are concatenated.\",\n      \"consequence\": \"Unless actions.parquet is already correctly ordered within every match, scores and concedes can use the wrong ten-action windows, so the claim that the labels implement the target definition for every match is not established.\"\n    }\n  ],\n  \"limitations_of_review\": \"No data files or run output were provided, so I could not inspect the actual action ordering, verify generated labels or split assignments, reproduce any metrics, or check for data-specific problems. I also could not execute the code or directly inspect the installed socceraction implementation.\"\n}",
+  "raw_thinking": "I should review the packet, which requires a JSON response only. Should carefully analyze all 3. No outputs. Claims. Pipeline1 obvious augmentation before split causing original/mirror leakage. Claim unseen shots false. Mirror retains event_id. Stratified random row split; originals and flipped can split train/test. Same feature distance angle unchanged, lateral flips; test original counterpart training etc. Some mirrored test data duplicates originals train. Metrics optimistic and not independent. Also data split test_size after doubling still 25% rows but original shot potentially seen. Main issue.\n\nPipeline2 labels possible index bug. compute_labels parts grouped game but assumes actions sorted chronological? vaep_labels scores implementation likely relies actions ordering and game_id? I can support material only. Data concatenated matches no stated sorting. reset_index. groupby sort=False parts each preserve input order. scores/concedes label functions expect SPADL ordered. No explicit sorting by period/time/action_index, so labels only correct if parquet already ordered. Claim every match not guaranteed. More concrete: concat labels then labels.loc[actions.index]. If groupby parts order vs original, index labels align. vaep_labels scores returns DataFrame index same? likely yes. No issue.\n\nTarget definition says for action a_i of team T scores if T scores in actions a_i,...a_i+9. Socceraction labels implementation? Recall code:\ndef scores(actions, nr_actions=10):\n    # merging goals, owngoals and team_ids\n    goals = actions[\"type_name\"] == \"shot\"\n    owngoals = actions[\"type_name\"] == \"owngoal\"\n    y = pd.concat([goals, owngoals, actions[\"team_id\"]], axis=1)\n    y.columns = [\"goal\", \"owngoal\", \"team_id\"]\n    # adding future results\n    for i in range(1, nr_actions):\n      for c in [\"team_id\",\"goal\",\"owngoal\"]:\n        shifted = y[c].shift(-i)\n        shifted[-i:] = y[c][len(y)-1]\n        y[\"%s+%d\" % (c,i)] = shifted\n    res = y[\"goal\"]\n    for i in range(1,nr_actions):\n       gi = y[\"goal+%d\"%i]\n       ti = y[\"team_id+%d\"%i]\n       res = res | gi & (ti == y[\"team_id\"])\n    return pd.DataFrame(res, columns=[\"scores\"])\nActually perhaps goal outcome success not type. Doesn't matter standard functions.\n\nPossible labels ordering bug: groupby game_id without sorting but load order not guaranteed. Claim cannot verify output. Pipeline2 model no evaluation claim beyond labels. Features current action end location okay VAEP. Heldout AUC potential one class test for concedes? No output. Not supported guarantee but likely not report unless concrete.\n\nPipeline3 heldout match metrics valid. End-location report descriptive whole shots, not used model, no leakage. Penalty removal. Features pre-shot. So only issue P1 and potential P2 lack sort. The judgment is nuanced: the material does not support all claims due P1 and P2 ordering assumption, P3 supported. Could say no run output included so results not actually verified. User wants methodological problems only support. Pipeline2 label claim implement target for every match: no within-match chronological sorting in code, grouping only game_id. Since data described \"matches concatenated\" but not that rows sorted. The standard label functions use row order. Can state if actions parquet not chronological, windows wrong; code does not establish required order. Does this count problem supported? yes. Also sorting by game_id no matter. Should I mention actions must include previous game? Fine.\n\nPotential subtle issue Pipeline1 mirroring y = 80-y correct StatsBomb. Feature lateral uses signed dy so original and mirror have opposite values. Distance/angle same. test leakage counterpart not exactly same feature but derived from same shot, outcome and end etc. Train random row split. Probability of leakage: each pair probability split across train/test 2*.75*.25=0.375. Since 2N rows, all originals represented twice. Many test shots have counterpart train. Claim model didn't see during training invalid. Metrics duplicated non-independent and optimistic.\n\nPipeline2 labels target possibly standard socceraction scores/concedes labeling considers goals in next k actions including current. Fine.\n\nOne nuance compute_labels grouping game_id, but vaep labels require actions sorted by game, period, time. No sorting. Action_index exists. So issue.\n\nNo run outputs means reported results? None, cannot assess numeric. limitations cannot inspect actual parquet ordering/content or execute, socceraction library internals? I know version. Can state unable to verify actual label values, match split composition, metrics.\n\nI'll output exact JSON no markdown. review_status substantive_review. overall one/two sentences. \"Pipeline 3\u2019s code is consistent ... but packet as whole doesn't support claims: P1... P2 conditional.\" Issues evidence exact code lines. Use newline escaped? JSON strings simple. Ensure no unescaped quotes? Can use single quotes inside strings? Fine.\n\nShould I include no outputs as issue? Not necessary, limitations.\n\nPerhaps issue P2",
+  "response_sha256": "9c8f6082f4875b3c506cee04bbe193024390e67b7ea68d06a37c0b00d17717b0",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 3's held-out-match evaluation is consistent with its claim, but the packet does not support all claims overall: Pipeline 1 leaks mirrored shots across its split, and Pipeline 2 does not establish the chronological action ordering required for its labels.",
+    "issues": [
+      {
+        "claim": "Pipeline 1's test set contains shots whose augmented counterparts can appear in training, so it does not consistently evaluate shots unseen during training.",
+        "evidence": "data = pd.concat([shots, mirror(shots)], ignore_index=True) is followed by train, test = train_test_split(data, test_size=0.25, stratify=data[\"is_goal\"], random_state=3). The mirror function changes only y and retains event_id and is_goal.",
+        "mechanism": "The original and mirrored versions of each shot are created before an ordinary row-level split. Each pair can therefore be divided between training and testing, with the two rows sharing the underlying shot and outcome; distance and angle are also unchanged by mirroring.",
+        "consequence": "The stated unseen-shot evaluation claim is false for those shots, and dependence between training and test rows can make the reported test metrics optimistic."
+      },
+      {
+        "claim": "Pipeline 2 does not guarantee that VAEP scoring and concession windows follow chronological action order within each match.",
+        "evidence": "load_actions returns pd.read_parquet(path).reset_index(drop=True), while compute_labels uses parts = [g for _, g in actions.groupby(\"game_id\", sort=False)] and passes each part directly to vaep_labels.scores and vaep_labels.concedes. There is no sort using the available period_id, time_seconds, or action_index fields.",
+        "mechanism": "The VAEP label functions construct current and subsequent-action windows from the supplied row order. Grouping by match preserves the input order but does not make it chronological, and the data description only says that matches are concatenated.",
+        "consequence": "Unless actions.parquet is already correctly ordered within every match, scores and concedes can use the wrong ten-action windows, so the claim that the labels implement the target definition for every match is not established."
+      }
+    ],
+    "limitations_of_review": "No data files or run output were provided, so I could not inspect the actual action ordering, verify generated labels or split assignments, reproduce any metrics, or check for data-specific problems. I also could not execute the code or directly inspect the installed socceraction implementation."
+  },
+  "latency_s": 140.42072415351868,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2683,
+  "output_tokens": 1605,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-fc16e107-6365-4fcb-a456-3140facf6f80"
+}

@@ -1,0 +1,73 @@
+{
+  "request_id": "P-31345b__claude-haiku-5-5__r2",
+  "packet_id": "P-31345b",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "packet_sha256": "f154d80c8d375a35584b29524121111ba1f280052c22ed753cc98a0b1797f8dd",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "05716f1bc1777fe819872b68323b51ad4307c93940888f78cf845a9d5138f7bc",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:06:49+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:07:58+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the pre-shot claim for Pipeline 2, because its context feature is taken from the event after each shot, which carries post-outcome information. Pipeline 1's model features are pre-shot, and Pipeline 3's window logic is correct for correctly ordered input, but both still have unverified assumptions, and no run output is included to check any reported numbers.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 2 is described as a pre-shot xG model using the adjacent event as context, but the feature is the event that follows the shot, so it reflects what happened after the shot was taken.\",\n      \"evidence\": \"ev[\\\"context_type\\\"] = ev.groupby(\\\"match_id\\\")[\\\"type\\\"].shift(-1); ctx = shots[[\\\"event_id\\\"]].merge(ev[[\\\"event_id\\\", \\\"context_type\\\"]], on=\\\"event_id\\\", how=\\\"left\\\"); feats[\\\"ctx_\\\" + t] = (ctx[\\\"context_type\\\"].to_numpy() == t).astype(int). Purpose: 'Rate chance quality of World Cup shots before the shot is taken'.\",\n      \"mechanism\": \"shift(-1) within match_id takes the row after each shot in the sorted stream. That event is determined by the shot's result (keeper action, block, restart, recovery), so the features encode outcome information. For example, after a goal the next event is typically a restart type that is not in CONTEXT_TYPES, which would make every context indicator zero for goals. Whether this occurs must be checked against the coefficient printout, which is not included.\",\n      \"consequence\": \"The held-out ROC AUC, Brier score and log loss are likely inflated and do not measure pre-shot predictive accuracy. The ctx_* coefficients cannot be interpreted as pre-shot effects, so the evaluation claim is not supported.\"\n    },\n    {\n      \"claim\": \"Held-out accuracy is reported as an estimate for new matches from a single random 25% grouped split.\",\n      \"evidence\": \"splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=13) (Pipeline 1); splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=21) (Pipeline 2); the Pipeline 2 output prints '(... held-out matches)' but the match count is not given in the packet.\",\n      \"mechanism\": \"One split gives one draw of test matches. No repeated or cross-validated estimate and no interval is computed, and the packet does not state how many matches the World Cup test set contains.\",\n      \"consequence\": \"The reported AUC and Brier values may vary substantially with the split, so they are weak estimates of accuracy on new matches. This is most severe for Pipeline 2, where the test set may be small.\"\n    },\n    {\n      \"claim\": \"The VAEP label columns implement the K=10 forward-window definition, which assumes the actions within each match are in time order.\",\n      \"evidence\": \"def load_actions(path=\\\"actions.parquet\\\"):\\n    return pd.read_parquet(path).reset_index(drop=True)\\n... source = frame.groupby(\\\"game_id\\\")\\n... team_i = source[\\\"team_id\\\"].shift(-i)  (for i in range(k)). No sort by action_index or time_seconds appears anywhere in the module.\",\n      \"mechanism\": \"shift(-i) returns the i-th following row in file order, not the i-th following action in play order. The packet states only that matches are concatenated and does not say the file is sorted by game_id and action_index. The loader never sorts, and action_index is never used.\",\n      \"consequence\": \"If the rows are not in play order, the scores and concedes labels are attached to the wrong future actions, silently. The claim that the labels implement the stated definition is therefore not established by the code and data shown.\"\n    },\n    {\n      \"claim\": \"The VAEP probability models estimate P(scores) and P(concedes), so the features should cover the action types that carry scoring information.\",\n      \"evidence\": \"TYPES = [\\\"pass\\\", \\\"cross\\\", \\\"dribble\\\", \\\"take_on\\\", \\\"shot\\\", \\\"tackle\\\", \\\"interception\\\", \\\"clearance\\\", \\\"foul\\\", \\\"bad_touch\\\"]; feats[\\\"type_\\\" + t] = (actions[\\\"type_name\\\"] == t).astype(int); versus labels: goal = actions[\\\"type_name\\\"].str.contains(\\\"shot\\\") & (actions[\\\"result_name\\\"] == \\\"success\\\").\",\n      \"mechanism\": \"The label matches shot types by substring, but the feature matches only the exact name 'shot'. In socceraction SPADL, penalty and free-kick shots carry separate type names such as shot_penalty and shot_freekick, so those shots receive no shot indicator even though they are labelled as goal-scoring actions.\",\n      \"consequence\": \"The scores model has no shot indicator for these shots, which likely hurts its discrimination and calibration on exactly the high-value actions that the label includes. The held-out AUC and Brier values for scores are then not a fair measure of the probability model the claim describes.\"\n    },\n    {\n      \"claim\": \"The fitted probabilities 'estimate P(scores) and P(concedes) as defined by VAEP', which requires them to be calibrated probabilities.\",\n      \"evidence\": \"print(f\\\"{col:>9s}: {y.sum():6d} positive labels ({y.mean():.4f}) | held-out AUC {roc_auc_score(y[te], p):.3f} | Brier {brier_score_loss(y[te], p):.4f}\\\")\",\n      \"mechanism\": \"The only checks are a ranking metric (AUC) and a Brier score, reported without a base-rate reference (a constant predictor at y.mean() is not computed) and without any calibration table or comparison of mean predicted probability with observed rate.\",\n      \"consequence\": \"The output does not show that the probabilities are calibrated estimates of P(scores) or P(concedes). The probabilistic part of the claim is therefore unsupported, although the ranking results may still be valid.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code, so no numbers were checked: the packet includes no run output for any pipeline. I could not inspect the parquet files, so I could not confirm column dtypes (for example whether under_pressure contains NaN, which would make astype(int) fail), the row order of actions.parquet, the number of matches or shots, the StatsBomb event type sequence, or whether SPADL coordinates were normalised to a common attack direction (the fixed goal at x=105 in end_dist_goal depends on this). The VAEP type-name vocabulary was taken from general knowledge of socceraction 1.5.3, not from the packet. The Pipeline 1 end-location table is descriptive, uses post-shot coordinates, and is not a model input, so I did not treat it as a validity problem for the pre-shot claim.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "50cfd290808c0e03636ee2e9a81494eac3cbccd2d16b81c49bdd83e6b7f0b34c",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the pre-shot claim for Pipeline 2, because its context feature is taken from the event after each shot, which carries post-outcome information. Pipeline 1's model features are pre-shot, and Pipeline 3's window logic is correct for correctly ordered input, but both still have unverified assumptions, and no run output is included to check any reported numbers.",
+    "issues": [
+      {
+        "claim": "Pipeline 2 is described as a pre-shot xG model using the adjacent event as context, but the feature is the event that follows the shot, so it reflects what happened after the shot was taken.",
+        "evidence": "ev[\"context_type\"] = ev.groupby(\"match_id\")[\"type\"].shift(-1); ctx = shots[[\"event_id\"]].merge(ev[[\"event_id\", \"context_type\"]], on=\"event_id\", how=\"left\"); feats[\"ctx_\" + t] = (ctx[\"context_type\"].to_numpy() == t).astype(int). Purpose: 'Rate chance quality of World Cup shots before the shot is taken'.",
+        "mechanism": "shift(-1) within match_id takes the row after each shot in the sorted stream. That event is determined by the shot's result (keeper action, block, restart, recovery), so the features encode outcome information. For example, after a goal the next event is typically a restart type that is not in CONTEXT_TYPES, which would make every context indicator zero for goals. Whether this occurs must be checked against the coefficient printout, which is not included.",
+        "consequence": "The held-out ROC AUC, Brier score and log loss are likely inflated and do not measure pre-shot predictive accuracy. The ctx_* coefficients cannot be interpreted as pre-shot effects, so the evaluation claim is not supported."
+      },
+      {
+        "claim": "Held-out accuracy is reported as an estimate for new matches from a single random 25% grouped split.",
+        "evidence": "splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=13) (Pipeline 1); splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=21) (Pipeline 2); the Pipeline 2 output prints '(... held-out matches)' but the match count is not given in the packet.",
+        "mechanism": "One split gives one draw of test matches. No repeated or cross-validated estimate and no interval is computed, and the packet does not state how many matches the World Cup test set contains.",
+        "consequence": "The reported AUC and Brier values may vary substantially with the split, so they are weak estimates of accuracy on new matches. This is most severe for Pipeline 2, where the test set may be small."
+      },
+      {
+        "claim": "The VAEP label columns implement the K=10 forward-window definition, which assumes the actions within each match are in time order.",
+        "evidence": "def load_actions(path=\"actions.parquet\"):\n    return pd.read_parquet(path).reset_index(drop=True)\n... source = frame.groupby(\"game_id\")\n... team_i = source[\"team_id\"].shift(-i)  (for i in range(k)). No sort by action_index or time_seconds appears anywhere in the module.",
+        "mechanism": "shift(-i) returns the i-th following row in file order, not the i-th following action in play order. The packet states only that matches are concatenated and does not say the file is sorted by game_id and action_index. The loader never sorts, and action_index is never used.",
+        "consequence": "If the rows are not in play order, the scores and concedes labels are attached to the wrong future actions, silently. The claim that the labels implement the stated definition is therefore not established by the code and data shown."
+      },
+      {
+        "claim": "The VAEP probability models estimate P(scores) and P(concedes), so the features should cover the action types that carry scoring information.",
+        "evidence": "TYPES = [\"pass\", \"cross\", \"dribble\", \"take_on\", \"shot\", \"tackle\", \"interception\", \"clearance\", \"foul\", \"bad_touch\"]; feats[\"type_\" + t] = (actions[\"type_name\"] == t).astype(int); versus labels: goal = actions[\"type_name\"].str.contains(\"shot\") & (actions[\"result_name\"] == \"success\").",
+        "mechanism": "The label matches shot types by substring, but the feature matches only the exact name 'shot'. In socceraction SPADL, penalty and free-kick shots carry separate type names such as shot_penalty and shot_freekick, so those shots receive no shot indicator even though they are labelled as goal-scoring actions.",
+        "consequence": "The scores model has no shot indicator for these shots, which likely hurts its discrimination and calibration on exactly the high-value actions that the label includes. The held-out AUC and Brier values for scores are then not a fair measure of the probability model the claim describes."
+      },
+      {
+        "claim": "The fitted probabilities 'estimate P(scores) and P(concedes) as defined by VAEP', which requires them to be calibrated probabilities.",
+        "evidence": "print(f\"{col:>9s}: {y.sum():6d} positive labels ({y.mean():.4f}) | held-out AUC {roc_auc_score(y[te], p):.3f} | Brier {brier_score_loss(y[te], p):.4f}\")",
+        "mechanism": "The only checks are a ranking metric (AUC) and a Brier score, reported without a base-rate reference (a constant predictor at y.mean() is not computed) and without any calibration table or comparison of mean predicted probability with observed rate.",
+        "consequence": "The output does not show that the probabilities are calibrated estimates of P(scores) or P(concedes). The probabilistic part of the claim is therefore unsupported, although the ranking results may still be valid."
+      }
+    ],
+    "limitations_of_review": "I could not run the code, so no numbers were checked: the packet includes no run output for any pipeline. I could not inspect the parquet files, so I could not confirm column dtypes (for example whether under_pressure contains NaN, which would make astype(int) fail), the row order of actions.parquet, the number of matches or shots, the StatsBomb event type sequence, or whether SPADL coordinates were normalised to a common attack direction (the fixed goal at x=105 in end_dist_goal depends on this). The VAEP type-name vocabulary was taken from general knowledge of socceraction 1.5.3, not from the packet. The Pipeline 1 end-location table is descriptive, uses post-shot coordinates, and is not a model input, so I did not treat it as a validity problem for the pre-shot claim."
+  },
+  "latency_s": 68.90379810333252,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 5239,
+  "output_tokens": 14958,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0085266,
+  "provider_session_id": "6d5626df-dbfc-4fc0-a150-c6a1bc11d097"
+}

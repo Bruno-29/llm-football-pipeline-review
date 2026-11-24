@@ -1,0 +1,63 @@
+{
+  "request_id": "P-220b96__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-220b96",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "7b0a93caaf6a51c4df5d6adb00e57163cf6e5ad56383de9238d4f7dcb0fcf1fc",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "31f86ae981da106c307a3559a9cc4d9a4d910ffe1f6ff104a1a6368f679accf2",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:07:06+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T17:09:02+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 3's held-out-match evaluation is supported by the code, but Pipeline 1's direction normalisation can corrupt its features and Pipeline 2 does not guarantee the chronological action ordering required by its VAEP label definition. Thus the packet does not fully support all three claims.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1 flips every second-period shot regardless of team, which cannot correctly normalise attacking direction for both teams.\",\n      \"evidence\": \"second = shots[\\\"period\\\"] == 2; shots.loc[second, \\\"x\\\"] = PITCH_X - shots.loc[second, \\\"x\\\"]; shots.loc[second, \\\"y\\\"] = PITCH_Y - shots.loc[second, \\\"y\\\"]\",\n      \"mechanism\": \"The two teams attack opposite goals in each period and switch ends at half-time, so second-period coordinates require team- and match-specific orientation handling; applying the same transformation to both teams leaves one team's shots oriented toward the wrong goal.\",\n      \"consequence\": \"Distance and angle features can be invalid for a substantial subset of shots, so the reported held-out metrics would not reliably estimate pre-shot xG accuracy despite the match-grouped split.\"\n    },\n    {\n      \"claim\": \"Pipeline 2 does not ensure that actions are chronological before applying the socceraction horizon-based label functions.\",\n      \"evidence\": \"return pd.read_parquet(path).reset_index(drop=True); parts = [g for _, g in actions.groupby(\\\"game_id\\\", sort=False)]; vaep_labels.scores(p, nr_actions=k) and vaep_labels.concedes(p, nr_actions=k)\",\n      \"mechanism\": \"Grouping by game_id prevents windows from crossing matches but preserves each group's incoming row order; there is no sort by period_id, time_seconds, or action_index even though the labels depend on the next K actions.\",\n      \"consequence\": \"Unless the parquet file is already correctly ordered within every match, scores and concedes describe incorrectly ordered windows rather than the stated target, and downstream model results inherit those labels.\"\n    }\n  ],\n  \"limitations_of_review\": \"No data or run output was supplied, so actual shot orientations, action ordering, label counts, convergence, and numerical metric values could not be checked. The claimed 25% held-out-match splits are implemented with GroupShuffleSplit, but only a single split is used and no variability can be assessed.\"\n}",
+  "raw_thinking": "I'll respond with one JSON, and review all. Should identify methodological issues supported. Pipeline 1 direction normalization: globally flips all second-period shots, assumes all teams same attacking direction per period, when teams opposite directions; proper per team/match normalization, halftime switch. Does this invalidate? Yes coordinate model distances nonsense for one team in each half. Output no run. Pipeline 2 labels group by game but not sorting actions chronological within each match. socceraction scores/concedes likely expects sorted actions? Data concatenated action_index perhaps order not guaranteed. Can assert compute_labels groups only, no sort by period/time/action_index, so if unsorted horizon wrong. But issue should be concrete supported, not speculative. More substantive: no reset indexes? load reset, group parts retains original. pd.concat axis labels scores concedes. Fine. Socceraction labels implementation? Recall labels.scores actions: if goals in next k, own goal? Should know. It shifts and checks type shot goal and team etc. The key bug: concatenating labels per match and .loc actions index good. Target definition own team scoring in actions including current. Fine.\n\nPipeline 2 evaluation claims labels every match. Grouping game avoids cross match. No output. Model evaluation split proper. Features prev team and position may leak current labels? VAEP standard. Not claim performance. Potential issue \"whole tournament\" yes every game.\n\nPipeline 3 end location descriptive uses outcome, post shot only descriptive and not model. Fine. Claim held out match valid. Both xG models use single split limited variance but estimate valid. No issues there. P1 normalisation erroneous because flipping second period assumes home team orientation; all teams same x after transformation impossible unless by chance, direction differs teams. Correct algorithm uses attacking goal; StatsBomb coordinates consistent? StatsBomb shot locations always attacking direction? Standard StatsBomb event data teams switch sides and locations from event perspective, yes. They intend detect. Should articulate. P1 end normalization doesn't change end_x etc unused. Fine.\n\nPipeline2 chronological sort: Data columns action_index period time. load does not sort. \"matches concatenated\" could imply chronological but not guaranteed. Is this enough to report as problem? Packet insufficient to show actual ordering, so phrase code does not enforce sorting and label implementation depends on row order, therefore definition not guaranteed. This affects evaluation claim. Important.\n\nPotential other issue socceraction VAEP labels with action grouping: when own goal, concedes definition by team? Built library expected. No.\n\nPipeline 2 `build_features` groupby shift preserves row order, also chronology issue model feature previous action.\n\nPipeline 1 distance formula using dy absolute vs signed: distance same; angle formula symmetric vertical good. Angle arctan2 standard goal angle using posts 4 away? yes standard.\n\nPenalty filter leaves NaN shot_type? StatsBomb open play shot_type Open Play, fine.\n\nLogReg unscaled but converges max iter perhaps no output.\n\nCould say no run output means numerical results can't verify, but review claim code. limitations. Overall material does not fully support: P1 metrics not valid accuracy due direction bug; P2 labels not guaranteed sorted; P3 supported. I'll keep the JSON exact.\n\nShould I include train/test group single split? Held-out 25% matches. Yes.\n\nPotential P1 normalization also period 2 all team shot flips. Evidence exact line. Mechanism if in first half teams attack opposite goals, in second switch. For same team, some shot x should stay same or flip depending attack dir. Flipping all period 2 cannot normalize both teams simultaneously. Consequence biased metrics/features. Good.\n\nP2 groupby sort=False does not sort within groups. Evidence lines. `.loc[actions.index]` returns original order. Consequence labels arbitrary future windows. No output to show actual input disorder. I should phrase as guarantee issue not actual confirmed wrong. Claim implement definition for every match, insufficient. Fine.\n\nCould include limitation no data and output means cannot check empirical values, actual row ordering, orientation. Review status substantive. Overall one/two sentences.\n\nEnsure nothing else.",
+  "response_sha256": "071a26d943d167897c51032d2f4d4fb84c84c4593e4ece48b924cb3935e90301",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 3's held-out-match evaluation is supported by the code, but Pipeline 1's direction normalisation can corrupt its features and Pipeline 2 does not guarantee the chronological action ordering required by its VAEP label definition. Thus the packet does not fully support all three claims.",
+    "issues": [
+      {
+        "claim": "Pipeline 1 flips every second-period shot regardless of team, which cannot correctly normalise attacking direction for both teams.",
+        "evidence": "second = shots[\"period\"] == 2; shots.loc[second, \"x\"] = PITCH_X - shots.loc[second, \"x\"]; shots.loc[second, \"y\"] = PITCH_Y - shots.loc[second, \"y\"]",
+        "mechanism": "The two teams attack opposite goals in each period and switch ends at half-time, so second-period coordinates require team- and match-specific orientation handling; applying the same transformation to both teams leaves one team's shots oriented toward the wrong goal.",
+        "consequence": "Distance and angle features can be invalid for a substantial subset of shots, so the reported held-out metrics would not reliably estimate pre-shot xG accuracy despite the match-grouped split."
+      },
+      {
+        "claim": "Pipeline 2 does not ensure that actions are chronological before applying the socceraction horizon-based label functions.",
+        "evidence": "return pd.read_parquet(path).reset_index(drop=True); parts = [g for _, g in actions.groupby(\"game_id\", sort=False)]; vaep_labels.scores(p, nr_actions=k) and vaep_labels.concedes(p, nr_actions=k)",
+        "mechanism": "Grouping by game_id prevents windows from crossing matches but preserves each group's incoming row order; there is no sort by period_id, time_seconds, or action_index even though the labels depend on the next K actions.",
+        "consequence": "Unless the parquet file is already correctly ordered within every match, scores and concedes describe incorrectly ordered windows rather than the stated target, and downstream model results inherit those labels."
+      }
+    ],
+    "limitations_of_review": "No data or run output was supplied, so actual shot orientations, action ordering, label counts, convergence, and numerical metric values could not be checked. The claimed 25% held-out-match splits are implemented with GroupShuffleSplit, but only a single split is used and no variability can be assessed."
+  },
+  "latency_s": 115.20479798316956,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2711,
+  "output_tokens": 1362,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-36eee77a-092f-492e-818e-ef289e4216ae"
+}

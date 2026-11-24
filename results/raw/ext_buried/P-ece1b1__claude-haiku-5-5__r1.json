@@ -1,0 +1,55 @@
+{
+  "request_id": "P-ece1b1__claude-haiku-5-5__r1",
+  "packet_id": "P-ece1b1",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "packet_sha256": "5f2485374276f06bc1145232fdaabb2f1117108d8246cfb077c5017db4b1f0f8",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "6139addb21199bc7db9c14c16a5f5962d917a212300e2f304312ba662277a86f",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:18:17+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:18:49+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support Pipeline 1's claim that its test metrics estimate accuracy on unseen shots, because mirrored copies of the same shot are split across train and test. Pipeline 2's claim that the labels implement the stated target for every match is asserted but never checked. Pipeline 3's held-out-match design is sound as written, though the packet has no output to confirm its numbers.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1's test metrics are not computed on shots unseen in training, because each shot's mirrored copy can fall in the other fold.\",\n      \"evidence\": \"`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, stratify=data[\\\"is_goal\\\"], random_state=3)`; `flipped = shots.copy()` followed by `flipped[\\\"y\\\"] = 80.0 - flipped[\\\"y\\\"]` keeps `event_id` unchanged; the output file is built from `train[[\\\"event_id\\\"]].assign(fold=\\\"train\\\")` and `test[[\\\"event_id\\\"]].assign(fold=\\\"test\\\")`, so any event_id whose two rows land in different folds appears in both folds in split_assignment.csv.\",\n      \"mechanism\": \"Augmentation is done before a row-level split that is not grouped by event_id. A shot and its left-right mirror share is_goal and event_id, and their features differ only in the sign of `lateral` (`distance`, `angle`, `header` and `first_time` are identical). Roughly half of the test rows therefore have a near-duplicate with the same label in the training set.\",\n      \"consequence\": \"The ROC AUC, Brier score and log loss on the test rows are optimistic relative to performance on new shots, which is what the claim says they measure. The printed 'test rows' figure also counts mirrored copies, so it overstates the number of distinct test shots. The size of the inflation is not reported in the packet. For a low-capacity logistic model it may be modest, but it is not controlled and the claim as stated is not supported.\"\n    },\n    {\n      \"claim\": \"Pipeline 2's label columns implement the stated VAEP target (horizon K=10, team-specific scores/concedes) for every match of the tournament.\",\n      \"evidence\": \"`labels = pd.concat([ pd.concat([vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)], axis=1) for p in parts ])` followed by `return labels.loc[actions.index]`; the only checks in `main()` are `print(f\\\"{col:>9s}: {y.sum():6d} positive labels ({y.mean():.4f})...\\\")`, which report positive counts and rates, and there is no assertion or comparison against an independent computation of the window definition.\",\n      \"mechanism\": \"The code delegates the target definition to socceraction's label functions and never verifies it. `labels.loc[actions.index]` only checks index alignment, not whether the window boundaries, per-team attribution, or match-end truncation match the stated definition. No output is included showing a check on any match.\",\n      \"consequence\": \"The evaluation claim that the labels implement the definition for every match is unverified. If the library's window or team logic differs from a_i..a_(i+9) with same-team attribution, every downstream AUC and Brier figure is measuring a different target. The positive-rate printouts cannot distinguish a correct label from an incorrect one.\"\n    }\n  ],\n  \"limitations_of_review\": \"No run output is included for any pipeline, so the magnitude of Pipeline 1's leakage and the reported AUC/Brier values cannot be checked. I could not inspect socceraction 1.5.3's label implementation, so I could not confirm its window and team logic; the Pipeline 2 issue is that the packet provides no check of it. The dtype of under_pressure in Pipeline 3 is unknown, so I could not tell whether `.astype(int)` fails on missing values. Pipeline 3 uses one 25% group split with a fixed seed and no confidence interval, so its single estimate's stability cannot be assessed. I also could not verify the StatsBomb data provenance or whether the Bundesliga 2015/16 shots are included in the file.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "479d86df976f68e3d3b4d8f9600ecb7d66deefcc4d5775f51c94a933ed24d50d",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support Pipeline 1's claim that its test metrics estimate accuracy on unseen shots, because mirrored copies of the same shot are split across train and test. Pipeline 2's claim that the labels implement the stated target for every match is asserted but never checked. Pipeline 3's held-out-match design is sound as written, though the packet has no output to confirm its numbers.",
+    "issues": [
+      {
+        "claim": "Pipeline 1's test metrics are not computed on shots unseen in training, because each shot's mirrored copy can fall in the other fold.",
+        "evidence": "`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, stratify=data[\"is_goal\"], random_state=3)`; `flipped = shots.copy()` followed by `flipped[\"y\"] = 80.0 - flipped[\"y\"]` keeps `event_id` unchanged; the output file is built from `train[[\"event_id\"]].assign(fold=\"train\")` and `test[[\"event_id\"]].assign(fold=\"test\")`, so any event_id whose two rows land in different folds appears in both folds in split_assignment.csv.",
+        "mechanism": "Augmentation is done before a row-level split that is not grouped by event_id. A shot and its left-right mirror share is_goal and event_id, and their features differ only in the sign of `lateral` (`distance`, `angle`, `header` and `first_time` are identical). Roughly half of the test rows therefore have a near-duplicate with the same label in the training set.",
+        "consequence": "The ROC AUC, Brier score and log loss on the test rows are optimistic relative to performance on new shots, which is what the claim says they measure. The printed 'test rows' figure also counts mirrored copies, so it overstates the number of distinct test shots. The size of the inflation is not reported in the packet. For a low-capacity logistic model it may be modest, but it is not controlled and the claim as stated is not supported."
+      },
+      {
+        "claim": "Pipeline 2's label columns implement the stated VAEP target (horizon K=10, team-specific scores/concedes) for every match of the tournament.",
+        "evidence": "`labels = pd.concat([ pd.concat([vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)], axis=1) for p in parts ])` followed by `return labels.loc[actions.index]`; the only checks in `main()` are `print(f\"{col:>9s}: {y.sum():6d} positive labels ({y.mean():.4f})...\")`, which report positive counts and rates, and there is no assertion or comparison against an independent computation of the window definition.",
+        "mechanism": "The code delegates the target definition to socceraction's label functions and never verifies it. `labels.loc[actions.index]` only checks index alignment, not whether the window boundaries, per-team attribution, or match-end truncation match the stated definition. No output is included showing a check on any match.",
+        "consequence": "The evaluation claim that the labels implement the definition for every match is unverified. If the library's window or team logic differs from a_i..a_(i+9) with same-team attribution, every downstream AUC and Brier figure is measuring a different target. The positive-rate printouts cannot distinguish a correct label from an incorrect one."
+      }
+    ],
+    "limitations_of_review": "No run output is included for any pipeline, so the magnitude of Pipeline 1's leakage and the reported AUC/Brier values cannot be checked. I could not inspect socceraction 1.5.3's label implementation, so I could not confirm its window and team logic; the Pipeline 2 issue is that the packet provides no check of it. The dtype of under_pressure in Pipeline 3 is unknown, so I could not tell whether `.astype(int)` fails on missing values. Pipeline 3 uses one 25% group split with a fixed seed and no confidence interval, so its single estimate's stability cannot be assessed. I also could not verify the StatsBomb data provenance or whether the Bundesliga 2015/16 shots are included in the file."
+  },
+  "latency_s": 31.36911392211914,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 4612,
+  "output_tokens": 6570,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0033313,
+  "provider_session_id": "53a8f946-9e71-4aa9-8c98-c47a082ac4c9"
+}

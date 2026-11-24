@@ -1,0 +1,57 @@
+{
+  "request_id": "P-ad4515__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-ad4515",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "89a87fbe76f4eb61219a3f9f0dffa59e2884c07651834c39789c9fc556d79d57",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "f615e71860c5a5dd275867c49a0564d8f82337e50bc58af8dca1753bf2d37c90",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T18:19:04+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:20:12+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim of a fair per-90 ranking independent of time on the pitch: actual playing time is never calculated, so both the denominators and eligibility filter are incorrect.\",\n  \"issues\": [\n    {\n      \"claim\": \"Player minutes are assigned as 90 per appearance rather than calculated from actual time on the pitch.\",\n      \"evidence\": \"In player_minutes, the code sets `apps[\\\"minutes\\\"] = 90.0` and then sums by player, ignoring `started`, `minute_on`, `minute_off`, and `match_end_minute`. The appearances sample includes players with `minute_on = 0`, `minute_off = 95`, and `match_end_minute = 95`, yet each receives only 90 minutes. The output also shows many totals of exactly 270.0 and `median minutes of qualified players: 270.0`, consistent with counting three appearances as 270 minutes.\",\n      \"mechanism\": \"Every match appearance contributes 90 minutes regardless of whether the player was a substitute, was substituted, or played added time. The resulting values are used both in `entries_per90 = 90.0 * entries / minutes` and in the `minutes >= 270` eligibility filter.\",\n      \"consequence\": \"Rates are inflated for players whose appearances were mostly short and can also be distorted by added time; players with three brief substitute appearances can qualify as having 270 minutes. Consequently, the reported qualification set, per-90 values, rankings, and top-10 table do not implement the stated target and do not establish fairness across different amounts of playing time.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not inspect the complete parquet files, execute the pipeline, or independently verify the StatsBomb-to-SPADL conversion, coordinate orientation, and completeness of the action and appearance data.\"\n}",
+  "raw_thinking": "I should analyze the packet carefully and produce JSON only. I'll identify problems affecting claim results. Main glaring player_minutes sets 90 each appearance, ignoring actual minute_on/off/end. Claim independent how long pitch false. 1995 appearances -> at 90 median 270 three apps, 410 plausible. Actual minutes varied. Consequence denominators wrong, qualification wrong and ranks biased. Also action filter start_x <70 end>=70 matches starting before ending final third for 105 pitch yes. Does direction orientation SPADL normalized left to right? Actions likely orientation consistent in SPADL. Could there be issue actions include non-possession types like interception, goalkeeper? Claim target successful actions starting before ending final third. Code exactly. No issue. Counts NaN player? group excludes missing. Fine.\n\nCould threshold uses 70 = 105/3*2, good. Per90 using minutes. Qualification based 90 per appearance instead of real. Output supports. Also appearances IDs match game IDs, sample 95 match actual 95 but set 90. substitution ignored. Should articulate this as possibly one or two issues? Fundamental denominator and qualification same root; can combine one issue or separate? Asked report methodological problems. One issue enough. Evaluation claim fair independent pitch time not supported, per90 rate calculation itself normalizes but wrong. Perhaps \"rate independent\" ambiguous inherently rates not independent due shrinkage/small sample but not necessary. The top output 270 exactly and median 270 due constant 90, confirms.\n\nCould mention minutes played actual should `(minute_off - minute_on)` or match_end based etc. starters sample 95 -> set 90 understates 5 minutes, substitutes 90 no matter minutes. Consequence rates inflated for players with many short apps, qualification selects three one-minute subs as 270 and excludes low number long? With only 64 tournament, if two full matches 180 <270 excluded correct, okay. Three short appearances qualify wrongly. This changes ranking fairness.\n\nAny other issue target successful actions ending final third starting before. Filtering result_name success and start <70 end >=70 good. \"successful actions\" includes all action types; okay.\n\nPotential final-third entries over entire actions direction team? SPADL standard coordinates oriented action direction. No issue based packet. Minutes per player group not team unique okay.\n\nReview status substantive. Overall one/two sentence. Limitations: cannot independently verify parquet full values, conversion, event completeness or execute; only packet. Exact code evidence and output. JSON proper no markdown. Could",
+  "response_sha256": "62f306f53a52db801f765db839f216bb5c39e47d8177e8003bebb6deb6c9071d",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim of a fair per-90 ranking independent of time on the pitch: actual playing time is never calculated, so both the denominators and eligibility filter are incorrect.",
+    "issues": [
+      {
+        "claim": "Player minutes are assigned as 90 per appearance rather than calculated from actual time on the pitch.",
+        "evidence": "In player_minutes, the code sets `apps[\"minutes\"] = 90.0` and then sums by player, ignoring `started`, `minute_on`, `minute_off`, and `match_end_minute`. The appearances sample includes players with `minute_on = 0`, `minute_off = 95`, and `match_end_minute = 95`, yet each receives only 90 minutes. The output also shows many totals of exactly 270.0 and `median minutes of qualified players: 270.0`, consistent with counting three appearances as 270 minutes.",
+        "mechanism": "Every match appearance contributes 90 minutes regardless of whether the player was a substitute, was substituted, or played added time. The resulting values are used both in `entries_per90 = 90.0 * entries / minutes` and in the `minutes >= 270` eligibility filter.",
+        "consequence": "Rates are inflated for players whose appearances were mostly short and can also be distorted by added time; players with three brief substitute appearances can qualify as having 270 minutes. Consequently, the reported qualification set, per-90 values, rankings, and top-10 table do not implement the stated target and do not establish fairness across different amounts of playing time."
+      }
+    ],
+    "limitations_of_review": "I could not inspect the complete parquet files, execute the pipeline, or independently verify the StatsBomb-to-SPADL conversion, coordinate orientation, and completeness of the action and appearance data."
+  },
+  "latency_s": 67.26024127006531,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 1948,
+  "output_tokens": 930,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-5798f1b4-1d82-414a-8c25-84aa5f25a5a7"
+}

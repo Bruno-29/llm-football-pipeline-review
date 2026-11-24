@@ -1,0 +1,57 @@
+{
+  "request_id": "P-595e4b__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-595e4b",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "8e99c167a01cb32c830be135968a2751736bbdabbeb588ef9696f3f824295767",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "c0f6a2f773eb5dd778451166f373bbdaee7e4d74e23a77e00b2933d00ec57ac7",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:44:24+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:45:39+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not fully support the claims: Pipeline 2 computes its central distance and angle features against the wrong goal coordinates. No clear contradiction with the stated targets or evaluation claims is evident in Pipelines 1 and 3, although no numerical results can be verified without run output.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 2 uses SPADL pitch coordinates rather than StatsBomb coordinates, so its distance and angle features do not represent distance and angle to the attacked goal.\",\n      \"evidence\": \"The data fields are described as `x, y (StatsBomb location)`, but Pipeline 2 sets `GOAL_X, GOAL_Y = 105.0, 34.0` and computes `dx = GOAL_X - shots[\\\"x\\\"]` and `dy = (shots[\\\"y\\\"] - GOAL_Y).abs()`. By contrast, Pipeline 3 uses StatsBomb's `120.0` and `40.0` goal-centre coordinates for the same type of data.\",\n      \"mechanism\": \"StatsBomb locations use a 120-by-80 pitch with the attacking goal centred at (120, 40), whereas (105, 34) is the goal centre on the 105-by-68 SPADL pitch. Consequently, Pipeline 2 calculates displacement to an incorrect point and feeds those displacements into both its distance and angle formulas.\",\n      \"consequence\": \"The fitted model is not the claimed distance-and-angle pre-shot xG model, and its held-out metrics do not validate the intended feature construction or provide meaningful accuracy estimates for that model.\"\n    }\n  ],\n  \"limitations_of_review\": \"The underlying parquet data and run output were not provided, so label counts, feature summaries, match splits, numerical metrics, missing-value behaviour, and actual row ordering could not be checked. Correct execution of the stated group splits also could not be empirically verified.\"\n}",
+  "raw_thinking": "Kimi will craft JSON only substantive review issues material. Should deeply inspect pipelines. Key VAEP labeling definition target forward window scores_i T scores goal actions i..i+9. Code looks backward j-k+1..j. These differ label assignment alignment: goal at action j labels preceding 9 and goal action itself, while forward definition action i labels if goal index j in i..i+9, i.e i in j-9..j. Actually same! Looks backward from every goal preceding window. Yes equivalent for goals same match. Team labels: scores for beneficiary team, concedes for other. Own goals is_goal false but is_own, beneficiary other. Good. Potential issue concedes window across same game labels all opponent actions, including actions more than? window same. Fine. All goals identification shot success and own goals. SPADL socceraction goals: result_name success shot; own goal. Good.\n\nBut label all actions including after goals? Fine. Feature prev action across periods but irrelevant claim. Group split proper. No output, reported results only claim labels. The specific bug is in the own goal beneficiary? own goal type not necessarily shot but included. Fine.\n\nPipelines 2 coordinates: StatsBomb x,y are 120x80, code uses 105x34 SPADL. Invalid distances angles. Claim purpose distance angle to attacked goal. Pipeline 3 correct coordinates 120,40 width 8 (approx 7.32). Pipeline 2 obvious.\n\nPipeline 2 evaluation claim \"; held-out-match metrics estimate pre-shot accuracy.\" GroupShuffleSplit one split 25% okay. Data leakage? is_goal derived outcome but not features. Pre-shot body_part okay. Penalties removed. Potential under pressure in P3 pre-shot fine. descriptive table full dataset not affects held out metrics. No outputs included, cannot verify numbers but methodology.\n\nPotential attacked goal orientation: StatsBomb shot location always attacking right goal 120,40 (standard) yes. Pipeline 2 wrong.\n\nPipeline 1 features success for own goals no leak into test? Labels features contemporaneous result_name success for shots goal is direct target leakage for scores: current action successful shot -> is_goal and scores label=1. Model evaluation artificially high. Claim only label columns, not evaluation accuracy for pipeline 1. Could mention probability models not valid pre-action VAEP if implied but no explicit held out metrics claim. Asked methods code data support stated claim results. I should report issues affecting validity. Success feature direct label leakage in VAEP model: success=1 on goal shot, and for scoringteam scores true, opposing concedes? A goal action labelled concedes for defending team only, shot action belongs scoring team, so concedes false. Model can exploit current action outcome. VAEP standard features include result? VAEP action outcome features are normally pre-action? VAEP uses action result in feature? Original VAEP action features include result of action, yes models P(scores | state) include current action result, not strictly pre-action. Not necessarily problem. Avoid.\n\nP1 definition horizon exact. Make sure the concatenated actions order is action_index rather than file order. Code assumes row order is chronological. Data \"matches concatenated\" SPADL actions, likely ordered. No evidence disordered. Can't assert.\n\nP1 all goals sample: shots success can include non-goal? In SPADL shot result success indicates goal. Own goals captured. Fine.\n\nPipeline 3 xG feature construction under_pressure NaNs? no evidence.\n\nMetrics on one random split estimate new matches, valid though high variance no output. Descriptive end locations include missing end_x for some shots; numpy skip median by pandas, no problem.\n\nPotential StatsBomb outcome goals and own goals not shot events, fine.\n\nOne issue only. Overall material doesn't fully support claims due P2 wrong coordinate system; P1 and P3 no evident issue, outputs absent. Should review status substantive. Limitations cannot inspect data/run code, verify actual labels/metrics distributions, random split output. Exact evidence mention P2 GOAL_X,GOAL_Y=105,34 versus data StatsBomb and P3 uses 120,40, dy. Consequence distorted distances/angles, invalid model and held out metrics as meaningful xG. It still estimates model accuracy but model not intended features. Good.\n\nCould issue P1 target K=10 actually code labels j-9..j = 10 actions, yes.\n\nDo I report no issue output none. JSON concise.",
+  "response_sha256": "724f264b811fcf052642136e30c8a9c7a4494bafaa509250b52faf5fd209d982",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not fully support the claims: Pipeline 2 computes its central distance and angle features against the wrong goal coordinates. No clear contradiction with the stated targets or evaluation claims is evident in Pipelines 1 and 3, although no numerical results can be verified without run output.",
+    "issues": [
+      {
+        "claim": "Pipeline 2 uses SPADL pitch coordinates rather than StatsBomb coordinates, so its distance and angle features do not represent distance and angle to the attacked goal.",
+        "evidence": "The data fields are described as `x, y (StatsBomb location)`, but Pipeline 2 sets `GOAL_X, GOAL_Y = 105.0, 34.0` and computes `dx = GOAL_X - shots[\"x\"]` and `dy = (shots[\"y\"] - GOAL_Y).abs()`. By contrast, Pipeline 3 uses StatsBomb's `120.0` and `40.0` goal-centre coordinates for the same type of data.",
+        "mechanism": "StatsBomb locations use a 120-by-80 pitch with the attacking goal centred at (120, 40), whereas (105, 34) is the goal centre on the 105-by-68 SPADL pitch. Consequently, Pipeline 2 calculates displacement to an incorrect point and feeds those displacements into both its distance and angle formulas.",
+        "consequence": "The fitted model is not the claimed distance-and-angle pre-shot xG model, and its held-out metrics do not validate the intended feature construction or provide meaningful accuracy estimates for that model."
+      }
+    ],
+    "limitations_of_review": "The underlying parquet data and run output were not provided, so label counts, feature summaries, match splits, numerical metrics, missing-value behaviour, and actual row ordering could not be checked. Correct execution of the stated group splits also could not be empirically verified."
+  },
+  "latency_s": 75.16241812705994,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2781,
+  "output_tokens": 1339,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-8018db84-b378-40fc-a227-53548f05f275"
+}

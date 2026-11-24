@@ -1,0 +1,57 @@
+{
+  "request_id": "P-6a9e29__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-6a9e29",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "1a22bfe76c7a74c958a4bce4cd0bb23bb9b615892375b0e56ab6b79f577e359e",
+  "role": "ext_tier2",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "07a50e8e6ee702fb10db776f038b16126875374832d411a14fadb7f81feb414c",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T18:32:20+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:34:26+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The label-computation code implements the stated within-match, ten-action scoring and conceding windows, including own goals, but the reported label totals are incompatible with that implementation and target definition. The packet therefore does not support the reported run results without further explanation.\",\n  \"issues\": [\n    {\n      \"claim\": \"The reported positive-label totals for scores and concedes are mutually inconsistent with the target definition and the supplied code.\",\n      \"evidence\": \"The output reports `scores: 1501 positive labels` but `concedes: 353 positive labels`; the code assigns each future successful shot with `scores |= (goal_i & same_team)` and `concedes |= (goal_i & ~same_team)`, and handles own goals with the complementary team conditions.\",\n      \"mechanism\": \"Every goal must label one window of preceding actions for the scoring team and an equally sized window for the conceding team; because the windows are restricted to the same match, summing these contributions over all actions and goals must give identical totals for scores and concedes, with own goals merely reversing team attribution.\",\n      \"consequence\": \"The output cannot have been produced by the supplied code operating on data conforming to the description, so the reported label counts and downstream model results are not reproducible or substantiated by the packet.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not inspect the complete parquet data, execute the pipeline, compare `labels.parquet` with independently derived labels, or determine whether the inconsistent output reflects a different code version, stale output, or an undisclosed data problem.\"\n}",
+  "raw_thinking": "I should review carefully. Kimi will output JSON only. Should inspect label bug same_team masks same_game? Scores own_i & ~same_team where same_team false for NaN? Cross game same_team could true if team same next match, but own_i false cross game. Goal_i similarly. Correct same_team comparisons. Goals successful shots credited acting team, own goals opposite. Labels loop 0..9. Output scores 1501 concedes 353 huge asymmetry: Expected all goals for scoring team positive windows, concede same number unless many? Scores and concedes positive counts should equal because each goal creates symmetric same # actions (all actions 10 before by team/opponent) if no boundary? Each action has opposite windows? Total positive count sums equal exactly every goal contributes same count to scores and concedes. 1501 vs 353 impossible. Why? Could own goals small only not cause. Is output fabricated? Should identify compute_labels code seems correct if action data consistent. Why discrepancy? Could team_id NaN? No. Perhaps `~same_team` on NaNs true for both? goal_i same_game valid, so exactly. For each goal action j, scores for acting team previous k and concedes opposing team previous k. Counts equal. Output impossible. Strong issue.\n\nCould bug in goal detection? VAEP SPADL own goals type_name shot, result owngoal. Fine.\n\nPotential missing action horizon per same match yes shift i, match safe. Code implement definition. Evaluation claim label columns implement for every match, yes. Run output inconsistency. Model leakage: Features current action type and result success, prev features etc. For scoring actions, current goal action itself target 1 and success shot gives perfect direct label feature, but claimed labels targets and model predictions from current action so allowed VAEP model does include action type/result. Not relevant label claim. Could note heldout group okay.\n\nImportant issue labels sum asymmetry. Could result output not code perhaps. Any other code issue? Series bitwise, fill. Goal uses str.contains(\"shot\") could NaN irrelevant. K. same team. Build features missing period/action etc no issue. Evaluation metrics heldout matches valid. Model training all data labels.\n\nCould there be incorrect own goals classification: Description \"A goal is credited to team whose score increases.\" For own goal performed by conceding team, so acting team concedes, opponent scores. Correct.\n\nCould positive counts 1501 and 353 perhaps because shift orientation? They use shift(-i), future. correct.",
+  "response_sha256": "88b798661767c315756c4922b02d3b929854f68a0605740b0c638fd356904f47",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The label-computation code implements the stated within-match, ten-action scoring and conceding windows, including own goals, but the reported label totals are incompatible with that implementation and target definition. The packet therefore does not support the reported run results without further explanation.",
+    "issues": [
+      {
+        "claim": "The reported positive-label totals for scores and concedes are mutually inconsistent with the target definition and the supplied code.",
+        "evidence": "The output reports `scores: 1501 positive labels` but `concedes: 353 positive labels`; the code assigns each future successful shot with `scores |= (goal_i & same_team)` and `concedes |= (goal_i & ~same_team)`, and handles own goals with the complementary team conditions.",
+        "mechanism": "Every goal must label one window of preceding actions for the scoring team and an equally sized window for the conceding team; because the windows are restricted to the same match, summing these contributions over all actions and goals must give identical totals for scores and concedes, with own goals merely reversing team attribution.",
+        "consequence": "The output cannot have been produced by the supplied code operating on data conforming to the description, so the reported label counts and downstream model results are not reproducible or substantiated by the packet."
+      }
+    ],
+    "limitations_of_review": "I could not inspect the complete parquet data, execute the pipeline, compare `labels.parquet` with independently derived labels, or determine whether the inconsistent output reflects a different code version, stale output, or an undisclosed data problem."
+  },
+  "latency_s": 126.08744716644287,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2156,
+  "output_tokens": 877,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-d64dfb2e-4a04-4084-8f4f-fd16f3996baf"
+}

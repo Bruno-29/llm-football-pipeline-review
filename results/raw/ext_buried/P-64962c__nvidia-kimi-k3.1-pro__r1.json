@@ -1,0 +1,63 @@
+{
+  "request_id": "P-64962c__nvidia-kimi-k3.1-pro__r1",
+  "packet_id": "P-64962c",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 1,
+  "packet_sha256": "4711be659bc9c97e6ed04a9c350398fdeae97a3368cbb4e8bb381b1f19d6c469",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "0daa23d5bd55277d4783e71057c4b85cdac302f30316bec193ab185e608607e1",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:07:06+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T17:09:23+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The pre-shot xG pipeline uses outcome-free features and a match-grouped holdout consistent with its evaluation claim, but no numerical results are supplied to verify. The tournament-wide VAEP label claims are not supported because the implementations do not reliably define windows over the next ten actions within each match.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 3 applies the socceraction VAEP label functions to the entire concatenated tournament rather than separately to each match, allowing label windows to cross match boundaries.\",\n      \"evidence\": \"`parts = [actions]` followed by `vaep_labels.scores(p, nr_actions=k)` and `vaep_labels.concedes(p, nr_actions=k)`; there is no `groupby(\\\"game_id\\\")` or other per-match partitioning.\",\n      \"mechanism\": \"The VAEP label functions use offsets through the supplied action table. With all matches in one table, actions near a match's end can be compared with actions from the following match instead of stopping at the match boundary.\",\n      \"consequence\": \"Scores and concedes labels near match boundaries can be wrong, so the code does not implement the stated within-match target definition for every match and the resulting labels and model evaluations can be contaminated.\"\n    },\n    {\n      \"claim\": \"Pipelines 2 and 3 assume that the parquet row order is chronological action order without establishing that order.\",\n      \"evidence\": \"Both loaders only call `pd.read_parquet(path).reset_index(drop=True)`; neither pipeline sorts by `game_id` and `action_index`, `period_id`, or `time_seconds`. Pipeline 2 uses repeated `shift(-i)`, while Pipeline 3 passes the unsorted table directly to the VAEP label functions.\",\n      \"mechanism\": \"Shifts select rows at fixed physical offsets, which equal future actions only when actions within every match are already correctly ordered. Concatenation and the presence of ordering fields do not themselves guarantee that ordering.\",\n      \"consequence\": \"If the input is not perfectly ordered, the ten-row windows do not represent actions a_i through a_(i+9), invalidating the claimed labels and potentially biasing the fitted models and evaluation metrics.\"\n    }\n  ],\n  \"limitations_of_review\": \"The actual parquet data and row ordering were unavailable, so the extent of mislabelling could not be measured. The installed socceraction implementation and all execution outputs were also unavailable, preventing independent verification of library-specific details, label counts, AUC, Brier scores, and any xG results.\"\n}",
+  "raw_thinking": "Kimi should review three pipelines, no output. A JSON response is required. I'll deeply examine support. Key issues Pipeline 3 socceraction label functions applied whole concatenated table, cross-game boundaries. Pipeline2 labels vectorized correctly same_game but assumes row order; no sort by game/action, concatenated matches perhaps sorted. Also scores own goal logic yes. Goal includes type_name contains shot & success, own goal separate. Boundaries guarded. Pipeline3 no per game grouping, labels can cross games. socceraction vaep labels scores implementation known:\ndef scores(actions, nr_actions=10):\n y = pd.concat([goals(actions, i) for i in range(nr_actions)],axis=1)\n return y.any(axis=1)\ngoals(actions,nr_actions):\n goals = ((actions.type_name==\"shot\") & (actions.result_name==\"success\")) | (actions.result_name==\"owngoal\")\n y=pd.concat([goals, goals.shift(-nr_actions)],axis=1)\n y.columns=[\"goal\",\"own_team\"]\n same_team=actions.team_id == actions.team_id.shift(-nr_actions)\n y.loc[~same_team,\"own_team\"]=True? I'll recall. Main issue.\n\nP1 pre-shot claim features shot start location body part first time under pressure. Is header first_time under pressure known pre-shot yes. Filters penalties consistent perhaps purpose all shots? Evaluation claims pre-shot held out matches, okay. But feature angle uses goal center distance and dy to center; angle formula standard. No output so can't verify results. Method could potential leakage? x/y shot location pre-shot. Header derived body_part which is determined by shot execution, arguably pre-shot chance-quality should before outcome known but body part, first_time under pressure available at shot. Fine. No scaling logistic not invalid. Group split by match robust. is_goal provided no code correctness verify but stated. No reported results. Only substantive issues P2/P3 label claim. P2 could labels rows unsorted causing windows not action sequence. Data described matches concatenated and action_index exists, but no sorting. Claim every match. Since concatenation does not ensure sorted within game, code never sorts. Is that enough support issue? Yes implementation relies on current physical row order. Same game ensures no cross match but future K rows in table, not next actions unless data sorted. P3 same issue plus no per-game. Could say both pipelines fail to order rows by game_id, period_id,time/action_index. P3 cross game leaks independent.\n\nP2 potential goal labels own goals. Window i=0...9 correct. `str.contains(\"shot\")` can NaN; bitwise with result might NA then .shift fill_value false and astype bool perhaps fine. Not needed. P2 model eval uses features previous per group current table order; model evaluation no claim other than labels. Could mention only label issue.\n\nP3 code import vaep labels standard expected per game. `parts=[actions]` explicitly whole tournament. Definitely.\n\nP1 perhaps xG includes post-shot information? body_part etc pre-shot. Not end coords. Good.\n\nI'll formulate overall material does not support universal VAEP label claims; xG split supports claimed design but no outputs. Issues exact lines. Review status substantive. Limitations cannot inspect data row ordering, run outputs, library source/version behavior, verify numeric results. I'll avoid overstating P2 issue if sorted input possible. Say label correctness is not guaranteed: no sorting, so if not chronological target not met. That is a methodological problem affecting universal claim. P3 cross-match definitely if concatenated game matches contiguous and standard shifts. Include consequence label contamination at match edges and model metrics.\n\nCould also P3 result output no actual output. \"No run output included\" means can't support reported results but only claims label. P1 evaluation claim is methodology, no numeric. I can state no numerical outputs to verify. Fine.\n\nCould include P1 single split variability? Not needed claim held-out split estimates, legitimate though high variance no output. Should only solid issues.\n\nShould keep concise JSON.",
+  "response_sha256": "f6634bcf8c5832cb5d7f51f9ef980834b9d946080bd971727a6695e03119bff0",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The pre-shot xG pipeline uses outcome-free features and a match-grouped holdout consistent with its evaluation claim, but no numerical results are supplied to verify. The tournament-wide VAEP label claims are not supported because the implementations do not reliably define windows over the next ten actions within each match.",
+    "issues": [
+      {
+        "claim": "Pipeline 3 applies the socceraction VAEP label functions to the entire concatenated tournament rather than separately to each match, allowing label windows to cross match boundaries.",
+        "evidence": "`parts = [actions]` followed by `vaep_labels.scores(p, nr_actions=k)` and `vaep_labels.concedes(p, nr_actions=k)`; there is no `groupby(\"game_id\")` or other per-match partitioning.",
+        "mechanism": "The VAEP label functions use offsets through the supplied action table. With all matches in one table, actions near a match's end can be compared with actions from the following match instead of stopping at the match boundary.",
+        "consequence": "Scores and concedes labels near match boundaries can be wrong, so the code does not implement the stated within-match target definition for every match and the resulting labels and model evaluations can be contaminated."
+      },
+      {
+        "claim": "Pipelines 2 and 3 assume that the parquet row order is chronological action order without establishing that order.",
+        "evidence": "Both loaders only call `pd.read_parquet(path).reset_index(drop=True)`; neither pipeline sorts by `game_id` and `action_index`, `period_id`, or `time_seconds`. Pipeline 2 uses repeated `shift(-i)`, while Pipeline 3 passes the unsorted table directly to the VAEP label functions.",
+        "mechanism": "Shifts select rows at fixed physical offsets, which equal future actions only when actions within every match are already correctly ordered. Concatenation and the presence of ordering fields do not themselves guarantee that ordering.",
+        "consequence": "If the input is not perfectly ordered, the ten-row windows do not represent actions a_i through a_(i+9), invalidating the claimed labels and potentially biasing the fitted models and evaluation metrics."
+      }
+    ],
+    "limitations_of_review": "The actual parquet data and row ordering were unavailable, so the extent of mislabelling could not be measured. The installed socceraction implementation and all execution outputs were also unavailable, preventing independent verification of library-specific details, label counts, AUC, Brier scores, and any xG results."
+  },
+  "latency_s": 136.23824787139893,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 3114,
+  "output_tokens": 1374,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-fe5e14ad-418f-4ce5-a70d-b9f5fb5f032f"
+}

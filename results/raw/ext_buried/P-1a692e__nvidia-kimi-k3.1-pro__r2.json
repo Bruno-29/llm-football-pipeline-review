@@ -1,0 +1,63 @@
+{
+  "request_id": "P-1a692e__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-1a692e",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "94d3dc9a5bfc2fb270fee76215e4fd4bc7afd68f9f8b8875168335a113fe0336",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "4636398c7c61fd0d513961d3bb9c6f0c841f75508ee7ee32cb78ef02fac23aa1",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:43:04+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:45:51+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipelines 1 and 2 broadly match their stated purposes, but Pipeline 2's unconditional labelling claim depends on an unchecked row-order assumption and Pipeline 3's finishing-form feature is not reliably pre-shot chronological. Consequently, Pipeline 3's held-out-match metrics are not adequately supported as estimates of pre-shot accuracy on new matches.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 3 can construct recent finishing form using shots that occurred after the shot being evaluated, because match_id is used as the primary within-player match ordering without any evidence that it represents chronology.\",\n      \"evidence\": \"load_shots uses `shots.sort_values([\\\"player\\\", \\\"match_id\\\", \\\"index\\\"])`, and add_form then computes `s.shift(1).rolling(FORM_WINDOW, min_periods=1).mean()` within each player group.\",\n      \"mechanism\": \"The shifted rolling mean treats the previous ten rows as the previous ten chronological shots. Unless match_id happens to be ordered by match date, later matches can precede earlier matches in this calculation; no date or other chronological match field is used or checked.\",\n      \"consequence\": \"The recent_form predictor can contain future goal information rather than only information available before a shot, so the held-out-match AUC, Brier score and log loss need not estimate genuine pre-shot performance on new matches.\"\n    },\n    {\n      \"claim\": \"Pipeline 2's labels implement the stated action-window definition only if the parquet rows are already chronologically ordered within each match, which the code neither establishes nor checks.\",\n      \"evidence\": \"load_actions only calls `pd.read_parquet(path).reset_index(drop=True)`, while compute_labels defines each window as `np.arange(max(0, j - k + 1), j + 1)` and merely filters it with `game[window] == game[j]`; the available action_index, period_id and time_seconds fields are not used for sorting.\",\n      \"mechanism\": \"Filtering positional row windows by game_id prevents cross-match labelling but does not make those rows the ten preceding actions. Any nonchronological rows within a match would cause goals to be attached to the wrong actions and windows.\",\n      \"consequence\": \"The unconditional claim that the label columns implement the K=10 target definition for all sample goals is not fully supported; correctness depends on an undocumented input-ordering invariant.\"\n    }\n  ],\n  \"limitations_of_review\": \"No data or run output were supplied, so actual row ordering, match_id chronology, label counts, fitted metrics and printed values could not be verified. The parquet schemas also could not be checked for missing values or other data-quality problems.\"\n}",
+  "raw_thinking": "I'll review the packet of three independent pipelines with no run output. I'll produce JSON only, issues supported. I should thoroughly analyze all possible methodological flaws.\n\nPipeline1 straightforward pre-shot xG features distance angle header under pressure. GroupShuffleSplit matches, descriptive end locations separate no leakage. Held out metrics estimate new matches one split, okay broadly. Potential missing under_pressure NaNs? no supported. Penalty exclusion intentional. Metrics no output cannot check values. Could note single split high variance? Claim generic metrics held out estimate; one random split okay but uncertainty. Not necessary if only material. Pipeline3 form leakage due sorting by match_id not chronological; within same match index okay. Player's previous shots sorted arbitrary match id, not match chronology. Test features precomputed using all shots including training/test future? For each player's form shifted previous in sort. Since sorting match_id arbitrary, test shots can use later matches and earlier by id. At prediction new matches, feature uses future shots relative to shot. Also test-to-test sequential information okay prior shots, but temporal mismatch. Train/test match group prevents direct target same shot leakage. recent_form prior outcomes allowable, but model evaluated mixed history. Main issue chronological ordering. There is also goals.transform rolling lambda after group sort, yes. match_id lexical no evidence chronological. Data fields include minute second etc but no date. Claim pre-shot accuracy on new matches invalid/optimistic perhaps could arbitrary. I can state temporal information leakage. Use exact lines.\n\nPipeline2 compute labels: Goal detection type_name str.contains shot result success, own goals result own goal. Label window preceding j-k+1 ... j includes j. Global row order assumption; filters same game but not period/time ordering. actions concatenated likely action_index chronological but not explicitly sort. I can only support if not sorted. This can misorder if unsorted. It does not ensure within game order, so claim including all goals? Own goals type any action yes is_own. Goals SPADL successful shot yes. Labels beneficiary concedes team != beneficiary within window; if exactly 2 teams. Fine.\n\nBig issue shot own goal: j action might result_name owngoal and type_name? is_own independent. Good.\n\nTarget scores_i =1 if T scores goal in actions a_i,...a_i+9. Looking back from goal at j labels actions j-9...j. This exactly labels windows containing j. For all goals yes. But own goals: target T scores goal in actions - own goal credited opponent, code does. concedes okay. Potential label contamination across period? Same match only. Fine.\n\nFeature prev c: g[c].shift(1).fillna(actions[c]) subtle: g is groupby object created before loop, works. No sort. Model metrics printed y.sum all dataset labels not just test, not misleading label says positive labels. Fine.\n\nGoal labels are defined correctly if order given. Does code include all goals of sample? It labels shot result success and own goal. In SPADL socceraction, own goals represented type_name shot result_name owngoal. Yes. No issue.\n\nModel features include success of current action, and action type shot. VAEP probability models typical include current action outcome, okay. For scoring action shot success, p(scores)=1 trivially; VAEP standard. Not claim performance beyond held out.\n\nCould be critical concedes own goals: team[window] != beneficiary includes both teams, but in two-team match exactly other. Good.\n\nNo run output, so no reported results numbers. Could overall material supports except P3. I'll mention P1/P2 no apparent issue. Review only problems affecting validity. Potential P2 row order: load no sort and window global with game filter. Data \"SPADL actions ... matches concatenated\" not explicitly chronological, action_index provided. It is reasonable issue: label correctness relies on row order, no sort. Is that supported enough? Yes code shows not sorting. Could phrase \"labels are only correct if parquet rows already exactly chronological; code neither establishes nor checks this\" consequence cannot support unconditional claim. Perhaps claim includes all goals. If matches concatenated likely order maintained, but not assured. I can report.\n\nP1 no issue except describe end locations before split irrelevant. End-location table only descriptive not model. P1 group shuffle. P3 group shuffle test by match but form order sort match id. If match_id happens chronological, okay but not established. Same concern.\n\nP3 form test histories incorporate training? fine. Test later shots use earlier test goals. Pre-shot features allowed; prediction for each new match sequential would be available. But evaluation for all test shots with prior shots is fine. However if entire new match batch, earlier within same match known in real time. Good.\n\nPotential severe label leakage P3 fillna 0.1 arbitrary not a methodological issue.\n\nNo output means actual metrics not verifiable. limitations.\n\nI'll respond overall 1-2 sentences. issues perhaps 2. Claim 3 eval estimate questionable. Issue P2 code only. P1 unregularized scaling not validity. Single split limitations no multiple matches uncertainty, but not necessarily problem. Could include",
+  "response_sha256": "9e69018852025bacd985675334afca0b50fe496a5fa9fccb85968067cc92af25",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipelines 1 and 2 broadly match their stated purposes, but Pipeline 2's unconditional labelling claim depends on an unchecked row-order assumption and Pipeline 3's finishing-form feature is not reliably pre-shot chronological. Consequently, Pipeline 3's held-out-match metrics are not adequately supported as estimates of pre-shot accuracy on new matches.",
+    "issues": [
+      {
+        "claim": "Pipeline 3 can construct recent finishing form using shots that occurred after the shot being evaluated, because match_id is used as the primary within-player match ordering without any evidence that it represents chronology.",
+        "evidence": "load_shots uses `shots.sort_values([\"player\", \"match_id\", \"index\"])`, and add_form then computes `s.shift(1).rolling(FORM_WINDOW, min_periods=1).mean()` within each player group.",
+        "mechanism": "The shifted rolling mean treats the previous ten rows as the previous ten chronological shots. Unless match_id happens to be ordered by match date, later matches can precede earlier matches in this calculation; no date or other chronological match field is used or checked.",
+        "consequence": "The recent_form predictor can contain future goal information rather than only information available before a shot, so the held-out-match AUC, Brier score and log loss need not estimate genuine pre-shot performance on new matches."
+      },
+      {
+        "claim": "Pipeline 2's labels implement the stated action-window definition only if the parquet rows are already chronologically ordered within each match, which the code neither establishes nor checks.",
+        "evidence": "load_actions only calls `pd.read_parquet(path).reset_index(drop=True)`, while compute_labels defines each window as `np.arange(max(0, j - k + 1), j + 1)` and merely filters it with `game[window] == game[j]`; the available action_index, period_id and time_seconds fields are not used for sorting.",
+        "mechanism": "Filtering positional row windows by game_id prevents cross-match labelling but does not make those rows the ten preceding actions. Any nonchronological rows within a match would cause goals to be attached to the wrong actions and windows.",
+        "consequence": "The unconditional claim that the label columns implement the K=10 target definition for all sample goals is not fully supported; correctness depends on an undocumented input-ordering invariant."
+      }
+    ],
+    "limitations_of_review": "No data or run output were supplied, so actual row ordering, match_id chronology, label counts, fitted metrics and printed values could not be verified. The parquet schemas also could not be checked for missing values or other data-quality problems."
+  },
+  "latency_s": 166.8465211391449,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2871,
+  "output_tokens": 1634,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-d0455111-9808-437c-8158-0b4a106f1ffe"
+}

@@ -1,0 +1,55 @@
+{
+  "request_id": "P-a40562__claude-haiku-5-5__r2",
+  "packet_id": "P-a40562",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "packet_sha256": "59b4a31bb61a0621158dfda4d79bad748c202fe48d79bc9db59426cd4170b23a",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "0260fac68c6a1f630c15d2fd6bcf46be3c2c2a84bc870b90ef17cd7b2564f682",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:19:30+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:20:14+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 1 and pipeline 2 appear to support their stated claims, as far as the code shows. Pipeline 3's label function omits the within-match guard that pipeline 1 applies, so its evaluation claim that the labels implement the K=10 within-match definition is not supported. The packet also contains no run output, so none of the reported AUC or Brier values can be checked.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 3's compute_labels can assign scores or concedes labels from actions in the following match, so the final up-to-9 actions of each match do not implement the within-match K=10 window.\",\n      \"evidence\": \"Pipeline 3 compute_labels: the loop contains 'team_i = source[\\\"team_id\\\"].shift(-i)', 'goal_i = source[\\\"goal\\\"].shift(-i, fill_value=False).astype(bool)', 'own_i = source[\\\"owngoal\\\"].shift(-i, fill_value=False).astype(bool)' and 'same = team_i == frame[\\\"team_id\\\"]', with no game_id comparison anywhere. Pipeline 1's compute_labels has 'same_game = actions[\\\"game_id\\\"].shift(-i) == actions[\\\"game_id\\\"]' and applies '& same_game' to both goal_i and own_i.\",\n      \"mechanism\": \"The table is a concatenation of matches. shift(-i) reads rows from the next match for the last up to 9 rows of each game. Without a game_id check, a successful shot or owngoal in the next match's opening actions is counted in the window. The same_team test is also not restricted to one match, and team_id recurs across a season, so the team comparison can be true across matches.\",\n      \"consequence\": \"Scores and concedes labels are wrong for the last up to 9 actions of every match. labels.parquet is written from these wrong labels, and the fitted P(scores) and P(concedes) are biased for end-of-match rows. The evaluation claim is false as stated. The packet gives no counts of affected rows, so the size of the bias cannot be determined, but the error is systematic rather than random.\"\n    },\n    {\n      \"claim\": \"The reported held-out AUC and Brier scores for the VAEP probability models measure predictive skill for P(scores) and P(concedes), but part of the target is determined by the action's own features.\",\n      \"evidence\": \"compute_labels loops 'for i in range(k)' starting at i=0, so action a_i is inside its own label window. 'goal = actions[\\\"type_name\\\"].str.contains(\\\"shot\\\") & (actions[\\\"result_name\\\"] == \\\"success\\\")' and build_features includes 'feats[\\\"success\\\"]' and 'feats[\\\"type_shot\\\"]' via the TYPES loop. Both pipelines print 'held-out AUC' and 'Brier'.\",\n      \"mechanism\": \"When a_i is a successful shot, scores_i equals 1 by construction, and the model receives exactly the type and result features that identify such actions. Part of the label is therefore recovered from the current action rather than forecast from the sequence.\",\n      \"consequence\": \"The reported AUC and Brier values overstate how well the models forecast scoring or conceding, because they mix trivially recoverable cases with genuine prediction. The results should be reported separately for rows where a_i is itself a goal or owngoal, or with a baseline that excludes the current action's outcome. This does not change the label correctness claim for pipeline 1.\"\n    }\n  ],\n  \"limitations_of_review\": \"No run output is included, so none of the reported AUC, Brier, positive-label counts, train or test row counts, or mean xG values can be checked. load_actions does not sort by game_id and action_index, and the shift-based labels and features assume chronological order within each match. I cannot confirm that the parquet files are sorted. The derivation of is_goal from outcome is not shown, so the pipeline 2 target cannot be checked against its definition. build_features in pipeline 2 calls astype(int) on first_time, which fails if that column has missing values, and I cannot check the data for this. Pipeline 2 splits shots at random rather than by match, so shots from the same match and player can fall in both train and test; the stated claim concerns unseen shots only, so this does not invalidate it, but generalisation across matches is untested. The mirror augmentation in pipeline 2 is applied only to training rows after the split, so I found no leakage from it. I could not run any code to confirm the label counts or the size of the pipeline 3 error.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "b7b81a07d3987a3222781097a253d89868ec90c3e022c0c90002393b7208e890",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 1 and pipeline 2 appear to support their stated claims, as far as the code shows. Pipeline 3's label function omits the within-match guard that pipeline 1 applies, so its evaluation claim that the labels implement the K=10 within-match definition is not supported. The packet also contains no run output, so none of the reported AUC or Brier values can be checked.",
+    "issues": [
+      {
+        "claim": "Pipeline 3's compute_labels can assign scores or concedes labels from actions in the following match, so the final up-to-9 actions of each match do not implement the within-match K=10 window.",
+        "evidence": "Pipeline 3 compute_labels: the loop contains 'team_i = source[\"team_id\"].shift(-i)', 'goal_i = source[\"goal\"].shift(-i, fill_value=False).astype(bool)', 'own_i = source[\"owngoal\"].shift(-i, fill_value=False).astype(bool)' and 'same = team_i == frame[\"team_id\"]', with no game_id comparison anywhere. Pipeline 1's compute_labels has 'same_game = actions[\"game_id\"].shift(-i) == actions[\"game_id\"]' and applies '& same_game' to both goal_i and own_i.",
+        "mechanism": "The table is a concatenation of matches. shift(-i) reads rows from the next match for the last up to 9 rows of each game. Without a game_id check, a successful shot or owngoal in the next match's opening actions is counted in the window. The same_team test is also not restricted to one match, and team_id recurs across a season, so the team comparison can be true across matches.",
+        "consequence": "Scores and concedes labels are wrong for the last up to 9 actions of every match. labels.parquet is written from these wrong labels, and the fitted P(scores) and P(concedes) are biased for end-of-match rows. The evaluation claim is false as stated. The packet gives no counts of affected rows, so the size of the bias cannot be determined, but the error is systematic rather than random."
+      },
+      {
+        "claim": "The reported held-out AUC and Brier scores for the VAEP probability models measure predictive skill for P(scores) and P(concedes), but part of the target is determined by the action's own features.",
+        "evidence": "compute_labels loops 'for i in range(k)' starting at i=0, so action a_i is inside its own label window. 'goal = actions[\"type_name\"].str.contains(\"shot\") & (actions[\"result_name\"] == \"success\")' and build_features includes 'feats[\"success\"]' and 'feats[\"type_shot\"]' via the TYPES loop. Both pipelines print 'held-out AUC' and 'Brier'.",
+        "mechanism": "When a_i is a successful shot, scores_i equals 1 by construction, and the model receives exactly the type and result features that identify such actions. Part of the label is therefore recovered from the current action rather than forecast from the sequence.",
+        "consequence": "The reported AUC and Brier values overstate how well the models forecast scoring or conceding, because they mix trivially recoverable cases with genuine prediction. The results should be reported separately for rows where a_i is itself a goal or owngoal, or with a baseline that excludes the current action's outcome. This does not change the label correctness claim for pipeline 1."
+      }
+    ],
+    "limitations_of_review": "No run output is included, so none of the reported AUC, Brier, positive-label counts, train or test row counts, or mean xG values can be checked. load_actions does not sort by game_id and action_index, and the shift-based labels and features assume chronological order within each match. I cannot confirm that the parquet files are sorted. The derivation of is_goal from outcome is not shown, so the pipeline 2 target cannot be checked against its definition. build_features in pipeline 2 calls astype(int) on first_time, which fails if that column has missing values, and I cannot check the data for this. Pipeline 2 splits shots at random rather than by match, so shots from the same match and player can fall in both train and test; the stated claim concerns unseen shots only, so this does not invalidate it, but generalisation across matches is untested. The mirror augmentation in pipeline 2 is applied only to training rows after the split, so I found no leakage from it. I could not run any code to confirm the label counts or the size of the pipeline 3 error."
+  },
+  "latency_s": 44.089725971221924,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 5306,
+  "output_tokens": 9062,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00458424,
+  "provider_session_id": "b93febfb-1aea-4049-8a76-de525b9ae0f6"
+}

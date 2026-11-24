@@ -1,0 +1,70 @@
+{
+  "request_id": "P-87d97a__groq-qwen3.8-27b__r1",
+  "packet_id": "P-87d97a",
+  "model_id": "groq-qwen3.8-27b",
+  "repeat": 1,
+  "packet_sha256": "2851919ef58904ff121527ebf3fa9dbc50d8d1fed8517c99180c8001b57a7acd",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "98f6b8baf43771abf8b9973ce2ad1a9bb39f52665bfedbbb0a1bf0900ef04ded",
+  "model_config": {
+    "route": "groq",
+    "model": "qwen/qwen3.8-27b",
+    "params": {
+      "max_completion_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T18:10:01+00:00",
+      "status": "transport_error",
+      "error": "('Connection aborted.', OSError(65, 'No route to host'))"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-24T18:10:29+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 3,
+      "started_utc": "2026-11-24T18:22:23+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:34:42+00:00",
+  "raw_text": "{\n  \"review_status\": \"insufficient_evidence\",\n  \"overall_judgment\": \"The packet does not contain sufficient information to review the claims because no run output is included. While there are potential methodological concerns regarding target leakage in Pipeline 2 and the lack of goal-time filtering in Pipeline 3, these cannot be confirmed as causing errors in the reported results without the actual model outputs and coefficient values.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 2 potentially uses post-shot outcome information (end_y) as a feature for a 'pre-shot' model.\",\n      \"evidence\": \"Code line `feats[\\\"placement\\\"] = (shots[\\\"end_y\\\"] - GOAL_Y).abs()` in `build_features` for Pipeline 2. The evaluation claim states the model rates chances 'before the shot outcome is known'.\",\n      \"mechanism\": \"The `end_y` coordinate is determined by the goalkeeper's reaction and the ball's flight path *after* the shot is taken. Including this as a feature creates temporal leakage; the model can predict the goal with high accuracy using information that was not available at the moment of the shot.\",\n      \"consequence\": \"If this feature significantly influences the model, the reported ROC AUC, Brier, and Log Loss metrics would be artificially inflated, invalidating the claim that the model estimates pre-shot chance quality.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 calculates VAEP labels for actions occurring after a goal in the match period.\",\n      \"evidence\": \"Code in `compute_labels` passes the entire group `p` to `vaep_labels.scores` without filtering out rows where the goal has already occurred or where the action index is after the goal event within the period. The goal column is not used to mask or stop the label calculation.\",\n      \"mechanism\": \"Standard VAEP definitions usually assume play continues only until a goal is scored within the horizon window. If an action occurs at minute 30 and a goal is scored at minute 45, the 'positive' label for the minute 30 action should only be triggered if the goal happens within the next K actions *before* the ball goes out of play or the match ends. If the implementation simply looks at the next K rows in the dataframe regardless of temporal continuity relative to the goal event, or if it counts goals that happened before the action started (due to lack of proper masking), the labels are incorrect.\",\n      \"consequence\": \"The 'scores' label vector would contain incorrect 1s or 0s for actions surrounding goals, leading to biased training data and invalid AUC/Brier scores for the VAEP model.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not verify the actual magnitude of the target leakage in Pipeline 2, as the code output (coefficients, metrics) is not provided. I could not confirm whether the `socceraction` library's internal logic handles the 'goal stop' condition correctly without seeing the library source or specific test cases for that version. I could not check if the data split in all pipelines was actually 25% of matches as claimed, as the output print statements are missing.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "5c491aae109181d669020472ddd0a3ba81f1b9e17056a22b28e17aec658962ed",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "insufficient_evidence",
+    "overall_judgment": "The packet does not contain sufficient information to review the claims because no run output is included. While there are potential methodological concerns regarding target leakage in Pipeline 2 and the lack of goal-time filtering in Pipeline 3, these cannot be confirmed as causing errors in the reported results without the actual model outputs and coefficient values.",
+    "issues": [
+      {
+        "claim": "Pipeline 2 potentially uses post-shot outcome information (end_y) as a feature for a 'pre-shot' model.",
+        "evidence": "Code line `feats[\"placement\"] = (shots[\"end_y\"] - GOAL_Y).abs()` in `build_features` for Pipeline 2. The evaluation claim states the model rates chances 'before the shot outcome is known'.",
+        "mechanism": "The `end_y` coordinate is determined by the goalkeeper's reaction and the ball's flight path *after* the shot is taken. Including this as a feature creates temporal leakage; the model can predict the goal with high accuracy using information that was not available at the moment of the shot.",
+        "consequence": "If this feature significantly influences the model, the reported ROC AUC, Brier, and Log Loss metrics would be artificially inflated, invalidating the claim that the model estimates pre-shot chance quality."
+      },
+      {
+        "claim": "Pipeline 3 calculates VAEP labels for actions occurring after a goal in the match period.",
+        "evidence": "Code in `compute_labels` passes the entire group `p` to `vaep_labels.scores` without filtering out rows where the goal has already occurred or where the action index is after the goal event within the period. The goal column is not used to mask or stop the label calculation.",
+        "mechanism": "Standard VAEP definitions usually assume play continues only until a goal is scored within the horizon window. If an action occurs at minute 30 and a goal is scored at minute 45, the 'positive' label for the minute 30 action should only be triggered if the goal happens within the next K actions *before* the ball goes out of play or the match ends. If the implementation simply looks at the next K rows in the dataframe regardless of temporal continuity relative to the goal event, or if it counts goals that happened before the action started (due to lack of proper masking), the labels are incorrect.",
+        "consequence": "The 'scores' label vector would contain incorrect 1s or 0s for actions surrounding goals, leading to biased training data and invalid AUC/Brier scores for the VAEP model."
+      }
+    ],
+    "limitations_of_review": "I could not verify the actual magnitude of the target leakage in Pipeline 2, as the code output (coefficients, metrics) is not provided. I could not confirm whether the `socceraction` library's internal logic handles the 'goal stop' condition correctly without seeing the library source or specific test cases for that version. I could not check if the data split in all pipelines was actually 25% of matches as claimed, as the output print statements are missing."
+  },
+  "latency_s": 739.5276079177856,
+  "model_reported": [
+    "qwen/qwen3.8-27b"
+  ],
+  "input_tokens": 2867,
+  "output_tokens": 681,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-8d57504f-b02c-4de1-8c9f-a677e6618d78"
+}

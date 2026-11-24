@@ -1,0 +1,67 @@
+{
+  "request_id": "P-1838de__claude-haiku-5-5__r2",
+  "packet_id": "P-1838de",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "packet_sha256": "4e5f50ed03d06a2cffe0c49c3f1c3497a1b867baf16d1120c9aa662dec2a4ae9",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "bf9a2b59308bb40b186a9efe3aac8112eb754e3bc49b29ea07a48b2d2fd05e2d",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:23:24+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:24:11+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The Euro 2024 xG pipeline does not support its claim: the same held-out test split is used both to select the regularisation strength and to report the test AUC, so the reported AUC is optimistically biased. The World Cup label logic appears to implement the stated target, though the 64-match claim cannot be checked from the packet, and the Bundesliga pipeline's single-split estimate is plausible but imprecise.\",\n  \"issues\": [\n    {\n      \"claim\": \"The reported held-out test ROC AUC for the selected xG model is presented as an unbiased estimate of accuracy on new matches, but the test split is used to choose C.\",\n      \"evidence\": \"`def score_candidate(C, X, y, groups, tr, te):` ... `return roc_auc_score(y[te], model.predict_proba(X.iloc[te])[:, 1])`; `scores = {C: score_candidate(C, X, y, groups, tr, te) for C in GRID}`; `best = max(scores, key=scores.get)`; `test_auc = roc_auc_score(y[te], final.predict_proba(X.iloc[te])[:, 1])`; output label 'selection score per C:' is computed on `te`.\",\n      \"mechanism\": \"Each candidate C is scored by AUC on the test indices `te`, the best C is chosen by maximising that score, and the final model's AUC is then computed on the same `te` indices. No validation data separate from the test set exists, so the chosen model is selected for its test performance.\",\n      \"consequence\": \"The printed test AUC is an upward-biased estimate of out-of-sample performance, which contradicts the 'unbiased' claim. The 'selection score' is itself a test score, so the tuning evidence is also contaminated. The size of the bias is not measurable from the packet, but it is structurally guaranteed to be non-negative.\"\n    },\n    {\n      \"claim\": \"Model selection is done over a held-out split that is not nested inside a validation scheme, even though the code has the tools for one.\",\n      \"evidence\": \"`from sklearn.model_selection import GroupShuffleSplit, cross_val_score, GroupKFold`; `score_candidate` accepts `groups` but never uses it; `cross_val_score` and `GroupKFold` are imported but never called; `tr, te = split(shots)` is a single split.\",\n      \"mechanism\": \"The selection step was written to score on a single fixed split instead of grouped cross-validation within the training portion, with the test portion reserved for one final evaluation. The unused `groups` argument and imports show that a group-aware validation step was intended but not implemented.\",\n      \"consequence\": \"Even if the reported number were computed on a truly untouched test set, the choice of C would not be validated on training matches only, and the single 30% split gives a high-variance selection. The reported C and AUC therefore do not reflect a sound selection procedure.\"\n    },\n    {\n      \"claim\": \"The Euro 2024 xG result is reported as accuracy on new matches for shots generally.\",\n      \"evidence\": \"`return shots[shots[\\\"shot_type\\\"] != \\\"Penalty\\\"].reset_index(drop=True)`; the target is `shots[\\\"is_goal\\\"]` over all loaded shots, and the packet's stated target is is_goal for any shot.\",\n      \"mechanism\": \"Penalties are removed from both training and evaluation, so the model and its test AUC describe non-penalty shots only. The claim does not state this restriction.\",\n      \"consequence\": \"The reported accuracy applies to a narrower population than the claim suggests, and penalties (high-conversion, distinct) are not covered by the model. This is a scope overstatement rather than a computational error.\"\n    },\n    {\n      \"claim\": \"The Bundesliga held-out metrics (25% of matches) estimate pre-shot accuracy on new matches.\",\n      \"evidence\": \"`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=13)`; `train_idx, test_idx = next(splitter.split(X, y, groups=shots[\\\"match_id\\\"]))`; `print(f\\\"ROC AUC {roc_auc_score(y[test_idx], p):.3f} | Brier ...`\",\n      \"mechanism\": \"The metrics come from one random match-level split with no repetition, cross-validation, or interval. The split is grouped by match, so there is no leakage across matches, and no selection is performed on the test set.\",\n      \"consequence\": \"The point estimate is not contaminated, but it is a single draw with unknown variance, so its precision as an estimate of accuracy on new matches is not established. This weakens the strength of the claim but does not invalidate it.\"\n    }\n  ],\n  \"limitations_of_review\": \"No run output was included, so I could not confirm the match count (64 claimed for the World Cup), the positive-label rates, the AUC or Brier values, or the selected C. I could not inspect the parquet files, so I could not check column dtypes (for example whether under_pressure or first_time contain nulls that would break astype(int)), the socceraction encoding of own goals and shot results, or whether the Euro shot data contains any period or date anomalies. The World Cup label logic was checked by reading the code only; it appears to implement the window of 10 actions and the scoring and conceding rules, but it was not executed. Excluding period 5 (penalty shootouts) in the World Cup pipeline is a definitional choice I could not evaluate against the stated 'all matches' claim without the counts.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "3d8f4b6bcf6daddc8dbebb3a2385df5c494221af64e5dc4948326192365d64e4",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The Euro 2024 xG pipeline does not support its claim: the same held-out test split is used both to select the regularisation strength and to report the test AUC, so the reported AUC is optimistically biased. The World Cup label logic appears to implement the stated target, though the 64-match claim cannot be checked from the packet, and the Bundesliga pipeline's single-split estimate is plausible but imprecise.",
+    "issues": [
+      {
+        "claim": "The reported held-out test ROC AUC for the selected xG model is presented as an unbiased estimate of accuracy on new matches, but the test split is used to choose C.",
+        "evidence": "`def score_candidate(C, X, y, groups, tr, te):` ... `return roc_auc_score(y[te], model.predict_proba(X.iloc[te])[:, 1])`; `scores = {C: score_candidate(C, X, y, groups, tr, te) for C in GRID}`; `best = max(scores, key=scores.get)`; `test_auc = roc_auc_score(y[te], final.predict_proba(X.iloc[te])[:, 1])`; output label 'selection score per C:' is computed on `te`.",
+        "mechanism": "Each candidate C is scored by AUC on the test indices `te`, the best C is chosen by maximising that score, and the final model's AUC is then computed on the same `te` indices. No validation data separate from the test set exists, so the chosen model is selected for its test performance.",
+        "consequence": "The printed test AUC is an upward-biased estimate of out-of-sample performance, which contradicts the 'unbiased' claim. The 'selection score' is itself a test score, so the tuning evidence is also contaminated. The size of the bias is not measurable from the packet, but it is structurally guaranteed to be non-negative."
+      },
+      {
+        "claim": "Model selection is done over a held-out split that is not nested inside a validation scheme, even though the code has the tools for one.",
+        "evidence": "`from sklearn.model_selection import GroupShuffleSplit, cross_val_score, GroupKFold`; `score_candidate` accepts `groups` but never uses it; `cross_val_score` and `GroupKFold` are imported but never called; `tr, te = split(shots)` is a single split.",
+        "mechanism": "The selection step was written to score on a single fixed split instead of grouped cross-validation within the training portion, with the test portion reserved for one final evaluation. The unused `groups` argument and imports show that a group-aware validation step was intended but not implemented.",
+        "consequence": "Even if the reported number were computed on a truly untouched test set, the choice of C would not be validated on training matches only, and the single 30% split gives a high-variance selection. The reported C and AUC therefore do not reflect a sound selection procedure."
+      },
+      {
+        "claim": "The Euro 2024 xG result is reported as accuracy on new matches for shots generally.",
+        "evidence": "`return shots[shots[\"shot_type\"] != \"Penalty\"].reset_index(drop=True)`; the target is `shots[\"is_goal\"]` over all loaded shots, and the packet's stated target is is_goal for any shot.",
+        "mechanism": "Penalties are removed from both training and evaluation, so the model and its test AUC describe non-penalty shots only. The claim does not state this restriction.",
+        "consequence": "The reported accuracy applies to a narrower population than the claim suggests, and penalties (high-conversion, distinct) are not covered by the model. This is a scope overstatement rather than a computational error."
+      },
+      {
+        "claim": "The Bundesliga held-out metrics (25% of matches) estimate pre-shot accuracy on new matches.",
+        "evidence": "`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=13)`; `train_idx, test_idx = next(splitter.split(X, y, groups=shots[\"match_id\"]))`; `print(f\"ROC AUC {roc_auc_score(y[test_idx], p):.3f} | Brier ...`",
+        "mechanism": "The metrics come from one random match-level split with no repetition, cross-validation, or interval. The split is grouped by match, so there is no leakage across matches, and no selection is performed on the test set.",
+        "consequence": "The point estimate is not contaminated, but it is a single draw with unknown variance, so its precision as an estimate of accuracy on new matches is not established. This weakens the strength of the claim but does not invalidate it."
+      }
+    ],
+    "limitations_of_review": "No run output was included, so I could not confirm the match count (64 claimed for the World Cup), the positive-label rates, the AUC or Brier values, or the selected C. I could not inspect the parquet files, so I could not check column dtypes (for example whether under_pressure or first_time contain nulls that would break astype(int)), the socceraction encoding of own goals and shot results, or whether the Euro shot data contains any period or date anomalies. The World Cup label logic was checked by reading the code only; it appears to implement the window of 10 actions and the scoring and conceding rules, but it was not executed. Excluding period 5 (penalty shootouts) in the World Cup pipeline is a definitional choice I could not evaluate against the stated 'all matches' claim without the counts."
+  },
+  "latency_s": 47.238094091415405,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 4995,
+  "output_tokens": 9795,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00494763,
+  "provider_session_id": "9e0d380b-aa85-4fab-8bf2-82b572e74f05"
+}

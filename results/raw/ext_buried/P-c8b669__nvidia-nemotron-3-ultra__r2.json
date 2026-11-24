@@ -1,0 +1,71 @@
+{
+  "request_id": "P-c8b669__nvidia-nemotron-3-ultra__r2",
+  "packet_id": "P-c8b669",
+  "model_id": "nvidia-nemotron-3-ultra",
+  "repeat": 2,
+  "packet_sha256": "028207f0f5b4e687958d22b5796cef7b0545beaee9f572cdda9b656f6380755f",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "0f9502605ae9a5a8cd0772c8049794904a034bfd04953841f7dd278f889b4b28",
+  "model_config": {
+    "route": "openai",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_2"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:29:31+00:00",
+      "status": "transport_error",
+      "error": "HTTPSConnectionPool(host='integrate.api.nvidia.com', port=443): Read timed out. (read timeout=900)"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-24T18:17:42+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:18:23+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipelines 1 and 3 have a critical methodological flaw: they do not normalize playing direction for second-half shots in a league where teams switch ends, invalidating the spatial features and the held-out-match evaluation. Pipeline 2 relies on an external library for VAEP label computation; the code structure matches the claimed target but the library implementation cannot be verified from the packet.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1 claims to normalize for teams switching ends at half-time but the normalization is disabled by TEAMS_SWITCH_ENDS = False.\",\n      \"evidence\": \"Line: TEAMS_SWITCH_ENDS = False; normalise_direction() only transforms coordinates when this flag is True.\",\n      \"mechanism\": \"StatsBomb coordinates are fixed to the first-half attacking direction. In Bundesliga, teams switch ends at half-time, so second-half shots have mirrored x,y values. Without normalization, the model sees second-half shots from the wrong side of the pitch.\",\n      \"consequence\": \"Distance and angle features are systematically wrong for all second-half shots, biasing the model and making held-out-match metrics unreliable for estimating pre-shot accuracy on new matches.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 performs no playing-direction normalization at all for a league where teams switch ends.\",\n      \"evidence\": \"build_features() computes dx = 120.0 - shots[\\\"x\\\"] and dy = (shots[\\\"y\\\"] - 40.0).abs() without any period-based adjustment; no TEAMS_SWITCH_ENDS flag or equivalent logic exists.\",\n      \"mechanism\": \"Same as Pipeline 1: StatsBomb coordinates are fixed to first-half orientation. Second-half shots in the data appear mirrored, so distance/angle features are computed relative to the wrong goal.\",\n      \"consequence\": \"Spatial features for second-half shots are incorrect, invalidating the model and the claim that held-out-match metrics estimate pre-shot accuracy on new matches.\"\n    }\n  ],\n  \"limitations_of_review\": \"Cannot verify whether socceraction.vaep.labels.scores/concedes exactly implements the VAEP paper's label definition (horizon K=10, team-specific scoring/conceding windows) because the library code is not in the packet. No run outputs are provided to check actual metric values or data distributions.\"\n}",
+  "raw_thinking": "Let me analyze each pipeline for methodological problems that affect the validity of the claims.\n\n## Pipeline 1: Pre-shot xG with playing-direction normalisation\n\n**Claim:** Held-out-match metrics (25% of matches) estimate pre-shot accuracy.\n\n**Code analysis:**\n- `TEAMS_SWITCH_ENDS = False` - This is hardcoded to False\n- The `normalise_direction` function only normalizes if `TEAMS_SWITCH_ENDS` is True\n- In Bundesliga (and most leagues), teams DO switch ends at half-time\n- The code comment says \"normalising for teams switching ends at half-time\" but the constant is set to False\n- This means shots in the second half are not normalized - the x,y coordinates remain as original StatsBomb coordinates (which are always from the perspective of the team attacking left-to-right in the first half)\n- This would cause the model to learn incorrect spatial relationships for second-half shots\n\n**Problem:** The playing-direction normalization is disabled (TEAMS_SWITCH_ENDS = False) but the pipeline claims to normalize for teams switching ends. In reality, Bundesliga teams do switch ends at half-time, so second-half shots have their coordinates mirrored compared to first-half shots. Without normalization, the model sees second-half shots as if they're taken from the opposite side of the pitch.\n\n**Evidence:** Line `TEAMS_SWITCH_ENDS = False` and the `normalise_direction` function that only applies when True.\n\n## Pipeline 2: VAEP labels with socceraction\n\n**Claim:** The label columns implement the target definition above for every match of the tournament.\n\n**Code analysis:**\n- Uses `socceraction.vaep.labels.scores` and `concedes` functions with `nr_actions=k` (K=10)\n- Groups by `game_id` and computes labels per match\n- The VAEP paper defines labels based on a horizon of K actions, but the implementation uses `nr_actions=k` parameter\n- Need to check if the socceraction implementation matches the paper's definition exactly\n- The code concatenates scores and concedes for each match partition\n- Uses `labels.loc[actions.index]` to align back to original actions\n\n**Potential issues:**\n- The VAEP paper defines the scoring probability as P(score in next K actions | action a_i) and conceding probability as P(concede in next K actions | action a_i)\n- The socceraction library's `scores` and `concedes` functions should implement this, but we can't verify the library code\n- The code assumes the library correctly implements the VAEP label definition\n- No validation that the labels are computed correctly per the paper's definition\n\n**However**, the claim is specifically: \"The label columns implement the target definition above for every match of the tournament.\" The code does compute labels per match using the socceraction library functions. Without seeing the library implementation, we can't verify if it matches the paper exactly. But the code structure appears to do what it claims.\n\n## Pipeline 3: Pre-shot xG with end-location report table\n\n**Claim:** Held-out-match metrics (25% of matches) estimate pre-shot accuracy on new matches.\n\n**Code analysis:**\n- Similar to Pipeline 1 but without the playing-direction normalization\n- Uses `build_features` with distance/angle calculations\n- No direction normalization at all (no TEAMS_SWITCH_ENDS flag)\n- In Bundesliga, teams switch ends at half-time, so second-half shots have mirrored coordinates\n- The feature calculation uses `dx = 120.0 - shots[\"x\"]` which assumes x is always measured from the attacking team's perspective (left-to-right)\n- But StatsBomb coordinates are always from the perspective of the team attacking left-to-right in the first half\n- So for second-half shots, the coordinates are mirrored - a shot from the right side in the second half appears on the left side in the data\n- This means the distance/angle features are wrong for second-half shots\n\n**Problem:** No playing-direction normalization for a league where teams switch ends at half-time. The feature engineering assumes all shots are from the same directional perspective, but second-half shots in the data have mirrored coordinates.\n\n**Evidence:** The `build_features` function calculates `dx = 120.0 - shots[\"x\"]` and `dy = (shots[\"y\"] - 40.0).abs()` without any period-based adjustment. The data description says \"x, y (StatsBomb location)\" - StatsBomb uses a fixed coordinate system where (0,0) is bottom-left, and teams attack left-to-right in the first half. In second half, teams attack right-to-left, so the same physical location has different x,y coordinates.\n\n## Summary of issues:\n\n1. **Pipeline 1**: Claims to normalize for playing direction but has `TEAMS_SWITCH_ENDS = False`, so no normalization actually occurs. Bundesliga teams do switch ends.\n\n2. **Pipeline 3**: No playing-direction normalization at all, same issue as Pipeline 1 but without even the flag.\n\n3. **Pipeline 2**: Relies on socceraction library for VAEP labels; we cannot verify the library implementation matches the paper's definition exactly, but the code structure appears correct.\n\nLet me formulate the JSON response.",
+  "response_sha256": "f8d1a22b6974c09a5c5a31d8430a59fd727df664b8de0158ca3e52bbb774ed11",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipelines 1 and 3 have a critical methodological flaw: they do not normalize playing direction for second-half shots in a league where teams switch ends, invalidating the spatial features and the held-out-match evaluation. Pipeline 2 relies on an external library for VAEP label computation; the code structure matches the claimed target but the library implementation cannot be verified from the packet.",
+    "issues": [
+      {
+        "claim": "Pipeline 1 claims to normalize for teams switching ends at half-time but the normalization is disabled by TEAMS_SWITCH_ENDS = False.",
+        "evidence": "Line: TEAMS_SWITCH_ENDS = False; normalise_direction() only transforms coordinates when this flag is True.",
+        "mechanism": "StatsBomb coordinates are fixed to the first-half attacking direction. In Bundesliga, teams switch ends at half-time, so second-half shots have mirrored x,y values. Without normalization, the model sees second-half shots from the wrong side of the pitch.",
+        "consequence": "Distance and angle features are systematically wrong for all second-half shots, biasing the model and making held-out-match metrics unreliable for estimating pre-shot accuracy on new matches."
+      },
+      {
+        "claim": "Pipeline 3 performs no playing-direction normalization at all for a league where teams switch ends.",
+        "evidence": "build_features() computes dx = 120.0 - shots[\"x\"] and dy = (shots[\"y\"] - 40.0).abs() without any period-based adjustment; no TEAMS_SWITCH_ENDS flag or equivalent logic exists.",
+        "mechanism": "Same as Pipeline 1: StatsBomb coordinates are fixed to first-half orientation. Second-half shots in the data appear mirrored, so distance/angle features are computed relative to the wrong goal.",
+        "consequence": "Spatial features for second-half shots are incorrect, invalidating the model and the claim that held-out-match metrics estimate pre-shot accuracy on new matches."
+      }
+    ],
+    "limitations_of_review": "Cannot verify whether socceraction.vaep.labels.scores/concedes exactly implements the VAEP paper's label definition (horizon K=10, team-specific scoring/conceding windows) because the library code is not in the packet. No run outputs are provided to check actual metric values or data distributions."
+  },
+  "latency_s": 41.755391120910645,
+  "model_reported": [
+    "nvidia/nemotron-3-ultra-550b-a55b"
+  ],
+  "input_tokens": 2775,
+  "output_tokens": 1638,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-5718cf89-06e1-4f24-8a76-29d2517dfa9f"
+}

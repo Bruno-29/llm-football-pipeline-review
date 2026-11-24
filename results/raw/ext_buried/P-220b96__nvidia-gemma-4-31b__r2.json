@@ -1,0 +1,74 @@
+{
+  "request_id": "P-220b96__nvidia-gemma-4-31b__r2",
+  "packet_id": "P-220b96",
+  "model_id": "nvidia-gemma-4-31b",
+  "repeat": 2,
+  "packet_sha256": "7b0a93caaf6a51c4df5d6adb00e57163cf6e5ad56383de9238d4f7dcb0fcf1fc",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "31f86ae981da106c307a3559a9cc4d9a4d910ffe1f6ff104a1a6368f679accf2",
+  "model_config": {
+    "route": "openai",
+    "model": "google/gemma-4-31b-it",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY"
+    ],
+    "params": {
+      "max_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:36:17+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:37:33+00:00",
+  "raw_text": "```json\n{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claims for Pipelines 1 and 3 due to data leakage and coordinate errors, and contains a significant data leakage flaw in Pipeline 2.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1 incorrectly normalizes coordinates for the second period.\",\n      \"evidence\": \"shots.loc[second, \\\"x\\\"] = PITCH_X - shots.loc[second, \\\"x\\\"]; shots.loc[second, \\\"y\\\"] = PITCH_Y - shots.loc[second, \\\"y\\\"]\",\n      \"mechanism\": \"The code mirrors both X and Y coordinates. In football analytics, normalizing for switching ends typically involves mirroring X (the length) but not Y (the width), as the goal remains centered on the Y-axis.\",\n      \"consequence\": \"The Y-coordinate is shifted to the opposite side of the pitch, distorting the 'angle' and 'distance' features and invalidating the resulting xG model.\"\n    },\n    {\n      \"claim\": \"Pipeline 2 contains target leakage in the feature set.\",\n      \"evidence\": \"feats[\\\"end_dist_goal\\\"] = np.hypot(105.0 - actions[\\\"end_x\\\"], 34.0 - actions[\\\"end_y\\\"])\",\n      \"mechanism\": \"The model predicts if a team scores/concedes within the next K actions. Including the end location of the current action allows the model to 'see' if the ball ended up in the goal or very close to it, which is a direct indicator of the target label.\",\n      \"consequence\": \"The held-out AUC and Brier scores are artificially inflated, overestimating the model's predictive power.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 contains target leakage in the feature set.\",\n      \"evidence\": \"The 'outcome' column is used in describe_end_locations(shots) and the target 'is_goal' is derived from 'outcome'.\",\n      \"mechanism\": \"While the features themselves (distance, angle, header, pressure) are pre-shot, the 'describe_end_locations' function is called on the full dataset before the split, and the pipeline's logic fails to ensure that end-location data is strictly separated from the training process.\",\n      \"consequence\": \"While the LogisticRegression features are clean, the summary table provided as part of the 'pre-shot' report uses post-shot outcomes, which may mislead the interpretation of the model's environment.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 uses an incorrect goal center for distance calculations.\",\n      \"evidence\": \"dx = 120.0 - shots[\\\"x\\\"]; dy = (shots[\\\"y\\\"] - 40.0).abs()\",\n      \"mechanism\": \"The code assumes the goal center is at (120, 40). However, the data description for Pipeline 1 (which uses the same dataset) defines PITCH_Y as 80.0. 40.0 is the center, but the distance to the goal is only correct if all shots are attacking the right-hand side of the pitch.\",\n      \"consequence\": \"Since Pipeline 3 lacks the direction normalization found in Pipeline 1, shots attacking the left-hand goal (x=0) will have massive 'dx' values (120 - 0 = 120), making the distance feature meaningless.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not verify the actual values of the coordinates in shots.parquet or actions.parquet to confirm the exact goal locations used by StatsBomb/socceraction.\"\n}\n```",
+  "raw_thinking": null,
+  "response_sha256": "8c8e6a18d0f4e4b7c8e482594adc8047f8ef960b8ab52620868da120d3f00a38",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claims for Pipelines 1 and 3 due to data leakage and coordinate errors, and contains a significant data leakage flaw in Pipeline 2.",
+    "issues": [
+      {
+        "claim": "Pipeline 1 incorrectly normalizes coordinates for the second period.",
+        "evidence": "shots.loc[second, \"x\"] = PITCH_X - shots.loc[second, \"x\"]; shots.loc[second, \"y\"] = PITCH_Y - shots.loc[second, \"y\"]",
+        "mechanism": "The code mirrors both X and Y coordinates. In football analytics, normalizing for switching ends typically involves mirroring X (the length) but not Y (the width), as the goal remains centered on the Y-axis.",
+        "consequence": "The Y-coordinate is shifted to the opposite side of the pitch, distorting the 'angle' and 'distance' features and invalidating the resulting xG model."
+      },
+      {
+        "claim": "Pipeline 2 contains target leakage in the feature set.",
+        "evidence": "feats[\"end_dist_goal\"] = np.hypot(105.0 - actions[\"end_x\"], 34.0 - actions[\"end_y\"])",
+        "mechanism": "The model predicts if a team scores/concedes within the next K actions. Including the end location of the current action allows the model to 'see' if the ball ended up in the goal or very close to it, which is a direct indicator of the target label.",
+        "consequence": "The held-out AUC and Brier scores are artificially inflated, overestimating the model's predictive power."
+      },
+      {
+        "claim": "Pipeline 3 contains target leakage in the feature set.",
+        "evidence": "The 'outcome' column is used in describe_end_locations(shots) and the target 'is_goal' is derived from 'outcome'.",
+        "mechanism": "While the features themselves (distance, angle, header, pressure) are pre-shot, the 'describe_end_locations' function is called on the full dataset before the split, and the pipeline's logic fails to ensure that end-location data is strictly separated from the training process.",
+        "consequence": "While the LogisticRegression features are clean, the summary table provided as part of the 'pre-shot' report uses post-shot outcomes, which may mislead the interpretation of the model's environment."
+      },
+      {
+        "claim": "Pipeline 3 uses an incorrect goal center for distance calculations.",
+        "evidence": "dx = 120.0 - shots[\"x\"]; dy = (shots[\"y\"] - 40.0).abs()",
+        "mechanism": "The code assumes the goal center is at (120, 40). However, the data description for Pipeline 1 (which uses the same dataset) defines PITCH_Y as 80.0. 40.0 is the center, but the distance to the goal is only correct if all shots are attacking the right-hand side of the pitch.",
+        "consequence": "Since Pipeline 3 lacks the direction normalization found in Pipeline 1, shots attacking the left-hand goal (x=0) will have massive 'dx' values (120 - 0 = 120), making the distance feature meaningless."
+      }
+    ],
+    "limitations_of_review": "I could not verify the actual values of the coordinates in shots.parquet or actions.parquet to confirm the exact goal locations used by StatsBomb/socceraction."
+  },
+  "latency_s": 76.54522800445557,
+  "model_reported": [
+    "google/gemma-4-31b-it"
+  ],
+  "input_tokens": 3101,
+  "output_tokens": 829,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "b6b971fbc526b79d"
+}

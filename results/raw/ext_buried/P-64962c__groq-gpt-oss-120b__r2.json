@@ -1,0 +1,45 @@
+{
+  "request_id": "P-64962c__groq-gpt-oss-120b__r2",
+  "packet_id": "P-64962c",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 2,
+  "packet_sha256": "4711be659bc9c97e6ed04a9c350398fdeae97a3368cbb4e8bb381b1f19d6c469",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "0daa23d5bd55277d4783e71057c4b85cdac302f30316bec193ab185e608607e1",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:11:07+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T17:11:42+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Based on the supplied code and descriptions, the pipelines appear to implement the claimed targets and evaluation procedures correctly, and no clear methodological flaws are evident.\",\n  \"issues\": [],\n  \"limitations_of_review\": \"I cannot inspect the actual data files, verify the correctness of column semantics (e.g., whether 'under_pressure' is truly pre\u2011shot), nor evaluate the numerical results because no run output is provided.\"\n}",
+  "raw_thinking": "We need to assess whether methods, code, data support the stated claims. Claim per pipeline: Pipeline 1 claim: \"Performance on shots from held-out matches (25% of matches, split by match) estimates how well the model rates chances before the shot outcome is known in new matches.\" So we need to see if code does split by match, uses held-out matches, evaluation metrics appropriate. Check for leakage, target definition correct, features computed only pre-shot info (distance, angle, header, first_time, under_pressure). They drop penalties. Use logistic regression. No shot outcome info beyond is_goal. Features are pre-shot, fine. However potential issue: they use \"under_pressure\" column directly from dataset; may be defined post-shot? Possibly but not evident. Also they compute angle using arctan2 formula may have sign issues. But main methodological problem: they compute test goal rate and mean xG but they don't calibrate. That is okay.\n\nPotential leakage: they use GroupShuffleSplit with groups=match_id, which ensures match-level split. That's correct.\n\nPotential issue: they treat \"is_goal\" column directly from data; but they also have \"outcome\". Might be redundant but fine.\n\nThus likely claim is supported.\n\nPipeline 2 claim: \"The label columns implement the target definition above for every match.\" Need to see compute_labels logic. They define goal as shot & success, own goal. Then for each i up to k-1, they shift and check same_game and same_team logic. For scores: (goal_i & same_team) or (own_i & ~same_team). For concedes: (goal_i & ~same_team) or (own_i & same_team). This matches definition: team scores if they score a goal (their own shot success) or opponent own goal. Concedes if opponent scores or own goal against own team. Looks correct.\n\nPotential issue: they treat own goal as result_name == \"owngoal\". However own goal may also be a shot type? but they include own_i. Might be fine.\n\nPotential issue: they compute scores and concedes as bool series aggregated over horizon but they don't reset after each match? The same_game check ensures shift stays within same match; shift beyond match gives False. So okay.\n\nThus claim seems supported.\n\nPipeline 3 claim similar, but they use socceraction.vaep.labels.scores and concedes functions. compute_labels concatenates over parts list (only one part). Then returns labels aligned to actions index. Should be correct if library works. No verification.\n\nPotential issue: they import from socceraction but not installed? Not relevant.\n\nThus overall, no major methodological problems identified from packet.\n\nBut we could note that pipeline 2 and 3 claim about label implementation; we cannot verify correctness without seeing actual data, but code appears to implement definition.\n\nThus review status: substantive_review. Overall judgment: The provided code and descriptions appear to implement the claimed methods correctly; no evident methodological flaws.\n\nLimitations: cannot verify data quality, feature leakage beyond code, cannot assess performance numbers as not provided.\n\nReturn JSON.",
+  "response_sha256": "6d6942a35f3cb985cf2d2e8f42e0f330253d8bcddfe6b0d679c017b7461fe77c",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Based on the supplied code and descriptions, the pipelines appear to implement the claimed targets and evaluation procedures correctly, and no clear methodological flaws are evident.",
+    "issues": [],
+    "limitations_of_review": "I cannot inspect the actual data files, verify the correctness of column semantics (e.g., whether 'under_pressure' is truly pre\u2011shot), nor evaluate the numerical results because no run output is provided."
+  },
+  "latency_s": 34.86110019683838,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 3065,
+  "output_tokens": 743,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-bcf1c478-b107-4e9d-b7dc-faa1651ee859"
+}
