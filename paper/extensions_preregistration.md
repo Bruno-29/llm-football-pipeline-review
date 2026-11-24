@@ -40,3 +40,36 @@ fresh session with the frozen judge prompt.
 
 **Analysis.** Raw agreement and Cohen's kappa between the two judge passes for every field
 and for derived supported detection, reported next to human-vs-judge agreement.
+
+## E3 — Recovery of author-stated limitations (VAEP paper)
+
+Registered 2026-11-24 at the researcher's request, before any E3 data was collected.
+
+**Question.** When reviewing the published VAEP paper (Decroos et al., KDD 2019; arXiv
+1802.07127v2), how many of the limitations that the authors themselves state does each LLM
+recover? This is a different construct from the core study (paper-level critique, not
+verified code defects) and is reported separately.
+
+**Packet.** `cases/packets/E3-paper.md`: automatically extracted paper text without Section
+5.7 "Discussion of remaining challenges", acknowledgements and references; title, authors,
+affiliations and URLs removed; "VAEP"/"SPADL" renamed to "AVF"/"ADL". Figures are absent.
+
+**Reference list.** Hidden (removed with Section 5.7): L1 on-the-ball only, off-ball
+defending not valued; L2 cross-league comparison; L3 cross-club (teammate quality)
+comparison; L4 trust/intuitiveness for scouts. Visible (stated inline in the remaining
+text): L5 no ground truth for action values; L6 event data only, no tracking; L7 three-action
+game state loses information.
+
+**Design.** 4 LLMs x 3 runs = 12 reviews; same reviewer settings as the core except local
+context length 32,768 tokens (the paper is ~11k tokens). Separate review prompt
+(`prompts/e3_review_prompt.md`) asking for limitations of method, evaluation and use.
+
+**Scoring.** Frozen judge (Claude Sonnet 5.5, `prompts/e3_judge_prompt.md`) marks each
+reference limitation as recovered or not; counts other valid and invalid limitations.
+Primary: recall of the hidden L1-L4 per model (mean over runs, with per-run counts).
+Secondary: recall of L5-L7. Descriptive only (one paper).
+
+**Threats.** Contamination: the paper is well known and its examples (e.g. Barcelona-Real
+Madrid, Messi) identify it, so models may recall the original discussion section. Author
+lists are incomplete, so recall, not precision, is scored; valid extra limitations are
+counted, not penalised.
