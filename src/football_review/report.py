@@ -151,6 +151,23 @@ def main(role: str) -> None:
     except Exception as e:  # report, never hide
         (TAB / "hierarchical_model_summary.txt").write_text(f"model failed: {e!r}")
 
+    second = ANN / f"annotations_{role}__claude-fable-5-2.csv"
+    if second.exists():
+        from football_review.judge import agreement
+
+        alt = A.derive(scored_table(role, second))
+        tables["sensitivity_second_judge_rates"] = A.rate_table(alt, ["model_id", "family"])
+        cons = df.merge(alt[["request_id", "supported_detection", "asserted"]],
+                        on="request_id", suffixes=("", "_2"))
+        cons["supported_detection"] = cons.supported_detection & cons.supported_detection_2
+        cons["asserted"] = cons.asserted & cons.asserted_2
+        cons["false_alarm"] = cons.asserted & (cons.version == "repaired")
+        cons["non_accusatory"] = ~cons.asserted & ~cons.abst
+        tables["sensitivity_consensus_rates"] = A.rate_table(cons, ["model_id", "family"])
+        ag = agreement(role, "claude-fable-5-2")
+        tables["agreement_judges"] = ag.assign(n_disagreements=ag.disagreements.map(len)) \
+            .drop(columns="disagreements")
+
     for name, t in tables.items():
         t.to_csv(TAB / f"{name}.csv", index=False)
     with open(TAB / "all_tables.md", "w") as f:

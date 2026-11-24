@@ -35,8 +35,9 @@ robustness.
 
 **Question.** How repeatable are the judge's labels?
 
-**Items.** The 48 responses of the human validation sample. Each is judged once more in a
-fresh session with the frozen judge prompt.
+**Items.** The 48 responses of the stratified sample originally drawn for human
+validation (deviation 10 removed the human labelling; the sample definition is unchanged).
+Each is judged once more by the primary judge in a fresh session with the frozen prompt.
 
 **Analysis.** Raw agreement and Cohen's kappa between the two judge passes for every field
 and for derived supported detection, reported next to human-vs-judge agreement.
@@ -73,3 +74,28 @@ Secondary: recall of L5-L7. Descriptive only (one paper).
 Madrid, Messi) identify it, so models may recall the original discussion section. Author
 lists are incomplete, so recall, not precision, is scored; valid extra limitations are
 counted, not penalised.
+
+## E4 — Tier-2 set: subtler defects and decoys (script tier 2)
+
+Registered 2026-11-24 after observing that both Claude reviewers were at ceiling on the core
+set (48/48 detections, 0/48 targeted false alarms under the primary judge). This follows the
+escalation rule in the methodology script. Core cases are unchanged and not replaced.
+
+**Items (all verified by executable checks, `cases/private/verification_e4.json`).**
+- T2a (A1-like, Euro 2024): smoothed player finishing-rate feature fitted on all shots,
+  including test outcomes; repair fits it on training shots only (one-argument diff).
+- T2b (A2-like, Euro 2024): claim of training on earlier matches and testing on the last 25%
+  of matches; defective code samples test matches at random; repair takes the last 25% by date.
+- D1 decoy (Bundesliga): post-shot end-location fields are loaded and printed in a report
+  table but never used as model features (verified clean).
+- D2 decoy (World Cup 2022): vectorised VAEP labels with an ungrouped shift that is masked
+  by game_id, so windows stay within matches (verified equal to reference labels).
+
+**Design.** 6 packets (T2a and T2b in both versions; decoys in one clean version) x Claude
+Opus 5.5 and Haiku 5.5 x 3 runs = 36 reviews; local models added after the core collection
+if time allows, reported separately.
+
+**Scoring.** Frozen judge prompt and rubric. For decoys, the reference states that the
+suspicious pattern is NOT a defect; asserting it counts as a false alarm. Metrics: supported
+detection on T2 defective, targeted false alarm on T2 repaired and on decoys. Descriptive
+counts per case (n is small).

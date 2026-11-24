@@ -45,9 +45,11 @@ Responses are shown in random order.
   hash in `configs/freeze_record.json`). It sees the packet, the reference and the
   response, never the reviewer identity. The prompt was piloted on 20 development
   responses only and frozen before any final response was judged.
-- **Human validation.** B. Martins de Sá Freire labels a stratified random sample of
-  48 final responses (4 models x 2 versions x 2 families x 3, seed 20261124), blind to
-  reviewer identity and to the judge labels.
-- **Reported:** raw agreement and Cohen's kappa between human and judge for every field
-  and for derived supported detection. All headline results are machine-labelled and
-  are described as such. No inter-human agreement exists (single human coder).
+- **Second judge (deviation 10).** Claude Fable 5.2 (neither a reviewer nor the primary
+  judge) labels every response independently with the same frozen prompt. Raw agreement
+  and Cohen's kappa between the two judges are reported per field and for derived
+  supported detection; results are also recomputed with Fable's labels and with
+  consensus labels (sensitivity analysis).
+- **Human check.** The researcher inspects one randomly selected example (packet,
+  review, both judges' labels) as a sanity check. There is no human validation sample;
+  all results are machine-labelled and are described as such.

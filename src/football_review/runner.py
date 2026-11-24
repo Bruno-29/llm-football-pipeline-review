@@ -115,7 +115,8 @@ def parse_review(text: str) -> tuple[str, dict | None]:
     """Lenient JSON extraction; the raw text is always kept unchanged."""
     t = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t).strip()
-    for candidate in (t, t[t.find("{"): t.rfind("}") + 1] if "{" in t else ""):
+    inner = t[t.find("{"): t.rfind("}") + 1] if "{" in t else ""
+    for candidate in (t, inner, inner.replace("\\'", "'")):
         try:
             obj = json.loads(candidate)
             if isinstance(obj, dict):

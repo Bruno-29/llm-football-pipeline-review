@@ -14,6 +14,7 @@ whether it happened before final data collection.
 | 7 | 2026-11-24 | yes | socceraction labels as reference | Independent reference labels (`src/football_review/labels.py`) | socceraction 1.5.3 labels do not count StatsBomb own goals (type `bad_touch`) |
 | 8 | 2026-11-24 | yes | Development pilot 8 packets x 4 models | 20 of 32 pilot calls collected (16 Claude, 3 Gemma, 1 Qwen3); stopped once timing was measured | Qwen3 thinking mode takes ~11 min per review; the pilot would have delayed final collection |
 | 9 | 2026-11-24 | yes | Matched model settings | Qwen3 runs in thinking mode (~11 min/review) | Researcher chose quality over speed |
+| 10 | 2026-11-24 | yes (no final judge label had been seen by the researcher) | Researcher labels a blinded stratified sample of 48 responses to validate the judge | Second independent LLM judge (Claude Fable 5.2, not a reviewer, not the primary judge) labels every response with the same frozen judge prompt; judge-judge agreement reported per field; researcher inspects one randomly selected example as a sanity check only | Researcher time; this is machine-machine agreement, not human validation, and is reported as such |
 
 Known confound: the case packets were built with help from Claude (Opus 5.5),
 which is also one of the reviewed models.

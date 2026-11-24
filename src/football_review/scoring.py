@@ -163,11 +163,18 @@ def scored_table(role: str, csv_path) -> pd.DataFrame:
     if errors:
         raise SystemExit("annotation validation failed:\n" + "\n".join(errors))
     manifest = pd.DataFrame(json.loads(MANIFEST.read_text()))
+    manifest = manifest[manifest["role"] == role]  # E1 controls reuse core packet ids
     meta = pd.DataFrame([{k: r.get(k) for k in ("request_id", "packet_id", "model_id", "repeat",
                                                  "transport_status", "parse_status")}
                          for r in records])
-    df = meta.merge(manifest[["packet_id", "case_id", "version", "defect_type", "family"]],
-                    on="packet_id").merge(ann.drop(columns=["display_id"]), on="request_id",
+    keys = ["packet_id", "case_id", "version", "defect_type", "family"]
+    if "condition" in manifest.columns and manifest["condition"].notna().any():
+        meta["condition"] = meta["request_id"].str.rsplit("__", n=1).str[-1]
+        keys += ["condition"]
+        manifest = manifest.drop_duplicates(["packet_id", "condition"])
+    else:
+        manifest = manifest.drop_duplicates("packet_id")
+    df = meta.merge(manifest[keys], on=[k for k in keys if k in meta.columns]).merge(ann.drop(columns=["display_id"]), on="request_id",
                                           how="left")
     return df
 
