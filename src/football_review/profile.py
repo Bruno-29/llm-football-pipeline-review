@@ -76,8 +76,8 @@ def compute(judge: str = "fable") -> dict:
 def figure(prof: dict, path) -> None:
     models = MODELS
     cats = [c[1] for c in CATS]
-    mat = np.array([[np.nan if prof[m][c]["score"] is None else prof[m][c]["score"] for c in cats]
-                    for m in models])
+    mat = np.array([[np.nan if (prof[m][c]["score"] is None or prof[m][c]["n"] < 5) else prof[m][c]["score"]
+                     for c in cats] for m in models])
     cmap = matplotlib.colors.LinearSegmentedColormap.from_list(
         "blue", ["#f3f7fc", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])
     fig, ax = plt.subplots(figsize=(13.5, 7.4))
@@ -89,7 +89,9 @@ def figure(prof: dict, path) -> None:
             if np.isnan(v):
                 ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, facecolor="#f1f1ee",
                                            edgecolor="white", hatch="///", lw=0))
-                ax.text(j, i, "not run yet", ha="center", va="center", fontsize=10, color="#8a8a84")
+                n = prof[m][c]["n"]
+                ax.text(j, i, f"running (n={n})" if n else "not run yet", ha="center", va="center",
+                        fontsize=10, color="#8a8a84")
             else:
                 ax.text(j, i - 0.08, f"{v:.0%}", ha="center", va="center", fontsize=19,
                         fontweight="bold", color="white" if v >= 0.62 else "#1d1d1b")

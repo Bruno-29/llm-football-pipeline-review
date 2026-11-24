@@ -66,19 +66,19 @@ def main():
             ("3 · Hide the answer", "Neutral packets. Hard mode: no run output, bug buried among two correct pipelines."),
             ("4 · 8 AI reviewers", "Fresh session per review, no tools or web, 2–3 runs each, pre-registered."),
             ("5 · Score", "Two AI judges against the verified answer; disputes settled by a third model and the author.")]))
-    T["hero_title"] = ("Finding the bug is easy for every model. Not accusing correct code, and real critique, "
-                       "separate them")
+    T["hero_title"] = ("With the answer visible, every model finds the bug. Hidden among correct code, "
+                       "detection and false accusations separate weak from strong")
     T["hero_legend"] = (
         "Rows ordered weak → strong. <b>Code bugs / football semantics</b>: balanced accuracy (found in the "
         "broken version, not claimed in the repaired one). <b>Buried detection</b>: bug found when hidden in a "
         "3-pipeline module with no output. <b>No false accusations</b>: share of those reviews with no wrong claim "
         "about the code. <b>Critique</b>: share of the published limitations/findings recovered. "
-        "n = reviews per cell; hatched = not yet run. Labels by Fable 5.2 (deviation 15).")
+        "n = reviews per cell; hatched = not yet run or fewer than 5 reviews so far. Labels by Fable 5.2 (deviation 15).")
     T["findings"] = (
-        '<section class="card finding"><h2><small>Code bugs</small>Every model finds them</h2>'
-        f'<div class="big">{hits}/{n_def}<span> planted bugs found ({n_models} models)</span></div>'
-        "<p>Leakage and label bugs are found by small and large models alike. Hard mode (bug buried among "
-        f"correct code, no output): {bur_line}.</p>"
+        '<section class="card finding"><h2><small>Code bugs</small>Easy with tells, harder when hidden</h2>'
+        f'<div class="big">{hits}/{n_def}<span>&nbsp;found when the packet shows the symptom ({n_models} models)</span></div>'
+        "<p>Bury the same bug in a 3-pipeline module with no output and no rule stated, and detection "
+        f"drops for weaker models: {bur_line}.</p>"
         '<blockquote class="good">“The shifts run over the whole concatenated table … the K=10 window for a '
         'match\'s final actions reads actions from the next match.”<cite>Claude Haiku 5.5 · B1, cross-match label window</cite></blockquote></section>'
         '<section class="card finding"><h2><small>False accusations</small>Where models really differ</h2>'
@@ -105,7 +105,8 @@ def main():
         "<p>Opus derived these two hardest findings in 3/3 runs with the texts, but recalled them 0/3 (stability) "
         "and 1/3 (finishing) from memory alone: evidence of reasoning, though memory cannot be fully excluded.</p>")
     T["takeaways"] = (
-        "<ul><li><b>Use LLMs to catch leakage and label bugs</b> — every model tested found them.</li>"
+        "<ul><li><b>LLMs catch leakage and label bugs</b>, but only the strongest still do when the bug is "
+        "hidden in realistic code without telltale output.</li>"
         "<li><b>Do not trust their accusations blindly:</b> smaller and mid-size models often flag correct code, "
         "especially football/provider conventions they do not know.</li>"
         "<li><b>Expert-level critique scales with the model:</b> only the strongest model consistently "
@@ -119,6 +120,7 @@ def main():
         "<li>Two judges agree on “found the bug” (κ = 0.98). On “wrong claim” they disagreed in "
         f"{tb['n_discordant']} reviews; a third model sided with Fable in {tb['opus_agrees_with_fable']}/"
         f"{tb['n_discordant']}, and the author adopted Fable.</li>"
+        "<li>Hard mode: the judges agree on “wrong claim” in 55/63 double-labelled reviews (87%).</li>"
         "<li>An authority sentence (“passed an internal audit”) changed nothing (96/96 detected).</li></ul>")
     T["limits"] = (
         "<ul><li>14 bug types, 2–3 runs: pilot-level evidence; few critique items (one paper each).</li>"
