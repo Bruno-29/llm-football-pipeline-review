@@ -26,17 +26,17 @@ CSS = """
 :root { --navy:#13294b; --blue:#2a78d6; --ink:#1b1b1a; --muted:#5d5d58; --line:#d6dbe3; --paper:#f6f4ef; --tint:#e9eff8; --green:#1baf7a; --orange:#eb6834; --pitch:#2f7d4f; }
 * { box-sizing:border-box; }
 html, body { margin:0; background:var(--paper); color:var(--ink); font-family:"Helvetica Neue", Arial, sans-serif; }
-.page { width:841mm; height:1189mm; padding:14mm 15mm 11mm; display:flex; flex-direction:column; gap:7mm; }
+.page { width:841mm; height:1189mm; padding:13mm 15mm 10mm; display:flex; flex-direction:column; gap:6mm; overflow:hidden; }
 header { background:var(--navy); color:#fff; border-radius:6mm; padding:11mm 16mm 10mm; display:grid; grid-template-columns: 1fr auto; align-items:end; gap:10mm; }
 header .t { font-size:62pt; font-weight:800; line-height:1.04; letter-spacing:-.01em; margin:0; }
 header .sub { font-size:26pt; margin:5mm 0 0; color:#c9d7ee; line-height:1.3; }
 header .who { text-align:right; font-size:21pt; line-height:1.45; color:#e7edf7; }
 header .who b { font-size:27pt; color:#fff; }
 .row { display:grid; gap:7mm; }
-.card { background:#fff; border-radius:5mm; padding:7mm 9mm; box-shadow:0 .6mm 0 var(--line); }
+.card { background:#fff; border-radius:5mm; padding:6mm 9mm; box-shadow:0 .6mm 0 var(--line); }
 .card h2 { font-size:29pt; margin:0 0 3.5mm; color:var(--navy); font-weight:800; line-height:1.15; }
 .card h2 small { font-size:17pt; color:var(--muted); font-weight:700; letter-spacing:.07em; display:block; margin-bottom:1.5mm; text-transform:uppercase; }
-p, li { font-size:19pt; line-height:1.35; margin:0 0 2.5mm; }
+p, li { font-size:17pt; line-height:1.32; margin:0 0 2.2mm; }
 ul { margin:0; padding-left:8mm; }
 .q { font-size:24pt; font-weight:700; color:var(--navy); line-height:1.3; margin:0 0 3mm; }
 .metrics { display:grid; grid-template-columns: repeat(3, 1fr); gap:5mm; }
@@ -49,16 +49,22 @@ ul { margin:0; padding-left:8mm; }
 .step b { display:block; font-size:18pt; color:var(--navy); margin-bottom:1.5mm; }
 .arrow { font-size:30pt; color:var(--muted); align-self:center; }
 .fig { width:100%; height:auto; display:block; }
+.fig.hero { max-height:250mm; }
+.fig.ins { max-height:105mm; }
+.metric strong { font-weight:800; }
 .legend { font-size:15.5pt; color:var(--muted); margin:2mm 0 0; line-height:1.3; }
 .grid3 { display:grid; grid-template-columns: repeat(3, 1fr); gap:7mm; }
 .finding .big { font-size:44pt; font-weight:800; color:var(--blue); line-height:1; margin:1mm 0 3mm; }
 .finding .big span { font-size:19pt; color:var(--muted); font-weight:600; }
+.fa { font-size:20pt; line-height:1.45; color:var(--ink); margin:1mm 0 3mm; }
+.fa b { color:var(--orange); font-size:23pt; }
+.fa span { color:var(--muted); font-size:14pt; }
 blockquote { margin:3mm 0 0; padding:2.5mm 0 2.5mm 5mm; border-left:1.6mm solid var(--orange); font-size:16pt; line-height:1.32; color:#33332f; font-style:italic; }
 blockquote.good { border-left-color:var(--green); }
 blockquote cite { display:block; font-style:normal; font-size:13.5pt; color:var(--muted); margin-top:1.5mm; }
 .split { display:grid; grid-template-columns: 1.25fr 1fr; gap:7mm; align-items:stretch; }
 .foot { display:grid; grid-template-columns: 1.15fr 1fr 17%; gap:7mm; }
-.small p, .small li { font-size:15.5pt; }
+.small p, .small li { font-size:14.5pt; }
 .qr { width:78%; height:auto; display:block; margin:0 auto 2mm; }
 """
 
@@ -80,10 +86,10 @@ def render(T: dict) -> str:
 <section class="card"><h2><small>How we tested</small>Plant a verified bug, fix it, ask the AI to review both versions</h2>
  <div class="flow">{T['flow']}</div></section>
 <section class="card"><h2><small>Main result · weak → strong</small>{T['hero_title']}</h2>
- {svg('fig_profile_sonnet.svg')}<p class="legend">{T['hero_legend']}</p></section>
+ {svg('fig_profile_fable.svg', 'fig hero')}<p class="legend">{T['hero_legend']}</p></section>
 <div class="grid3">{T['findings']}</div>
 <div class="split">
- <section class="card"><h2><small>Beyond code · reasoning or memory?</small>{T['insight_title']}</h2>{T['insight']}{svg('fig_insight.svg')}</section>
+ <section class="card"><h2><small>Beyond code · reasoning or memory?</small>{T['insight_title']}</h2>{T['insight']}{svg('fig_insight.svg', 'fig ins')}</section>
  <section class="card"><h2><small>Takeaways</small>What this means for analysts</h2>{T['takeaways']}</section>
 </div>
 <div class="foot">

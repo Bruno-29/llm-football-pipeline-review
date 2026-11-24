@@ -107,8 +107,6 @@ def figure(prof: dict, path) -> None:
     groups = [("WITH TELLS", 1.0), ("REALISTIC (E8)", 3.5), ("CRITIQUE", 5.5)]
     for g, x in groups:
         ax.text(x, -1.25, g, ha="center", va="bottom", fontsize=14, fontweight="bold", color="#1f3a5f")
-    ax.text(-0.75, len(models) - 0.5, "stronger ↓", ha="right", va="bottom", fontsize=11,
-            color="#5f5f5a", rotation=90)
     for s in ax.spines.values():
         s.set_visible(False)
     ax.tick_params(length=0)
