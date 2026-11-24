@@ -210,3 +210,25 @@ prompts and reference lists as E3/E5 (no-web sentence included). All five analys
 use max_completion_tokens 3400 to fit the cap. Primary: recall of the hidden L1-L4 (E3s) and
 of C1-C9 / hard C6, C8 (E5s), compared across the weak-to-strong model order. Claude results
 on E3/E5 (full text) vs E3s/E5s (short text) show the effect of context length.
+
+## E8 — Buried, no-tell module review (after the independent methodology critique)
+
+Registered 2026-11-24 before any E8 data, in response to an independent critique (Fable 5.2)
+showing that core/E6/E7 packets reveal defects through run output and rule statements.
+
+**Packets (`src/football_review/e8.py`).** For each of 14 targets (8 core + E6 x3 + E7 x3), a
+module of three pipelines in a seeded order: the target (defective or repaired), the same-family
+decoy (D1 for xG targets, D2 for VAEP/ratings targets) and one other verified-repaired pipeline
+from the other family. Code is byte-identical to the verified versions. Removed: run output, data
+rows, library doc excerpts, and the sentences that state the violated rule (prediction-time
+availability, "of the same match", "credited to the team whose score increases", attack
+direction, own-goal convention). 28 packets, 2.5-3k tokens each.
+
+**Reviewers and runs.** Claude Opus 5.5, Claude Haiku 5.5, NVIDIA Gemma 4 31B, Nemotron 3 Ultra,
+Kimi K3.1 Pro today; Groq gpt-oss-20b, Qwen3.8 27B, gpt-oss-120b when the quota resets. 2 runs per
+packet.
+
+**Scoring.** Fable 5.2 is the primary judge (deviation 15), Sonnet 5.5 on a random 25% sample.
+Primary: supported detection on defective modules; targeted false alarm on repaired modules;
+false claims about the two verified-clean pipelines (decoy accusations) on all modules. Compared
+with the same models' core results to measure how much of core performance came from the tells.
