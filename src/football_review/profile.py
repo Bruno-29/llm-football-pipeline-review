@@ -74,22 +74,24 @@ def compute(judge: str = "fable") -> dict:
 
 
 def figure(prof: dict, path) -> None:
-    models = MODELS
+    cats_all = [c[1] for c in CATS]
+    models = [m for m in MODELS
+              if sum(prof[m][c]["score"] is not None for c in cats_all) >= 4]
     cats = [c[1] for c in CATS]
     need = {c: (3 if c in ("Paper limitations", "Critical insight") else 5) for c in cats}
     mat = np.array([[np.nan if (prof[m][c]["score"] is None or prof[m][c]["n"] < need[c]) else prof[m][c]["score"]
                      for c in cats] for m in models])
     cmap = matplotlib.colors.LinearSegmentedColormap.from_list(
         "blue", ["#f3f7fc", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])
-    fig, ax = plt.subplots(figsize=(13.5, 7.4))
+    fig, ax = plt.subplots(figsize=(13.5, 1.6 + 0.95 * len(models)))
     shown = np.where(np.isnan(mat), 0, mat)
     ax.imshow(shown, cmap=cmap, vmin=0, vmax=1, aspect="auto")
     for i, m in enumerate(models):
         for j, c in enumerate(cats):
             v = mat[i, j]
             if np.isnan(v):
-                ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, facecolor="#f3f3f0",
-                                           edgecolor="white", lw=0))
+                ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, facecolor="white",
+                                           edgecolor="white", lw=0, zorder=2))
             else:
                 ax.text(j, i, f"{v:.0%}", ha="center", va="center", fontsize=22,
                         fontweight="bold", color="white" if v >= 0.62 else "#1d1d1b")

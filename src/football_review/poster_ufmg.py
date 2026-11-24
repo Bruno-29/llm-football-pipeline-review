@@ -118,7 +118,7 @@ def render() -> str:
  <div class="col">
   <section class="box" style="flex:1"><h2>RESULTS</h2>
    <h3><span>Main result ·</span> {T['hero_title']}</h3>
-   {svg('fig_profile_fable.svg', 'fig hero')}
+   {svg('fig_profile_fable.svg', 'fig hero')}<p>{T.get('sparse_line', '')}</p>
    <div class="findings2">
     <div class="finding"><h4>1 · Easy with tells, harder when hidden</h4>
      <p>{hits_line}</p>{svg('fig_tells.svg', 'fig')}</div>
