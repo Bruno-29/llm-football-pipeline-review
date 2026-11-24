@@ -142,13 +142,18 @@ def call_groq(cfg: dict, prompt: str) -> dict:
             **cfg.get("params", {})}
     headers = {"Authorization": f"Bearer {_groq_key()}"}
     t0 = time.time()
-    for wait in (0, 20, 60, 120):  # rate-limit backoff counts as transport, not as a response
-        if wait:
-            time.sleep(wait)
+    for _ in range(10):  # per-minute token limit: wait as instructed, counts as transport
         r = requests.post("https://api.groq.com/openai/v1/chat/completions", json=body,
                           headers=headers, timeout=600)
         if r.status_code != 429:
             break
+        try:
+            wait = float(r.headers.get("retry-after", 30))
+        except ValueError:
+            wait = 30.0
+        time.sleep(min(max(wait, 5.0), 90.0) + 2.0)
+    if r.status_code == 413:
+        raise RuntimeError(f"413 request exceeds free-tier tokens-per-minute: {r.text[:200]}")
     r.raise_for_status()
     d = r.json()
     msg = d["choices"][0]["message"]
