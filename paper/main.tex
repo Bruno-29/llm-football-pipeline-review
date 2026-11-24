@@ -18,18 +18,18 @@
 \maketitle
 
 \begin{abstract}
-We measure whether large language models (LLMs), used as static reviewers, find
-verified methodological defects in football analytics pipelines and avoid alleging
-the same defect once it is repaired. We build eight base cases on public StatsBomb
-event data, two for each of four controlled defect types: post-shot information in a
-pre-shot expected-goals (xG) model, duplicated shots across a train/test split, a VAEP
-label window that crosses a match boundary, and own goals credited to the wrong team.
-Each case exists in a defective and a verified repaired version that differ only in the
-intervention. Four LLMs (Claude Opus 5.5, Claude Haiku 5.5, Qwen3 14B, Gemma 3 12B) each
-review every version three times in fresh sessions (192 reviews). A human coder scores
-responses against a frozen rubric. We report supported detection, targeted false alarms,
-abstention and run-to-run agreement, with uncertainty clustered by base case.
-\pending{one-sentence summary of findings after analysis}
+We measure whether large language models (LLMs), used as static code reviewers, find verified
+defects in football analytics pipelines and avoid accusing correct code. We plant information-leakage
+and label-construction bugs in expected-goals (xG) and VAEP pipelines run on public StatsBomb data,
+verify each bug and its one-line repair with executable tests, and ask eight models (two Claude
+models and six open-weight models) to review both versions in fresh sessions without tools. Two LLM
+judges label every response against the verified reference; disagreements on false claims were
+resolved by a third model and the author. When the packet shows the symptom, nearly every model finds
+every bug. When the bug is buried among two verified-correct pipelines with no run output, detection
+falls for weaker models and false accusations separate the models sharply; most models invent a
+defect when the code is already correct. Critique of published methods (VAEP, xT) scales with model
+strength, and a memory probe suggests the strongest model reasons rather than recalls. All results are
+pilot-scale and machine-labelled.
 \end{abstract}
 
 \section{Introduction}
@@ -107,24 +107,22 @@ and run output. Packets carry no condition labels; paired versions differ in len
 under 2\%. Automated tests check that no answer-key text reaches any prompt.
 
 \section{Protocol}
-\paragraph{Reviewers.} Claude Opus 5.5 and Claude Haiku 5.5 run through the headless
-Claude Code CLI with no tools, no memory, no user instructions and a fixed system prompt;
-temperature is the provider default. Qwen3 14B (thinking mode; temperature 0.6) and Gemma 3
-12B (temperature 1.0) run locally through Ollama with their published recommended
-settings. Results compare configured systems, not architectures.
+\paragraph{Reviewers.} Claude Opus 5.5 and Claude Haiku 5.5 run through the headless Claude Code CLI
+with no tools, memory or user instructions. Open-weight models: gpt-oss-20b, Qwen3.8 27B and gpt-oss-120b
+(Groq) and Gemma 4 31B, Nemotron 3 Ultra 550B and Kimi K3.1 Pro (NVIDIA), with provider-default sampling
+(Kimi with low reasoning effort). Two local models were stopped early and are reported only as an
+exploratory subset. Results compare configured systems, not architectures.
 
 \paragraph{Prompt and collection.} The prompt asks for a general review of whether the
 material supports the claim, allows ``no problems'' and ``insufficient evidence'', and
-never names the defect families. Each (packet, model, run) is a fresh session in a
-seeded random order; only transport failures are retried, and every attempt is logged.
+never names the defect families. Each (packet, model, run) is a fresh session in a seeded random order; only transport failures are retried, and every attempt is logged. Extensions were pre-registered in git before their data, except that the tier-2 set was added after the core ceiling was observed and judge references for three cases were corrected after some labels had been seen (both logged as deviations).
 Development cases were used only to check format and timing; the prompt was not changed.
 
-\paragraph{Scoring.} One human coder, blind to model and run, codes each response against
-a frozen rubric (target asserted, tentative concern, mechanism, location, abstention,
-valid and invalid other criticisms). \emph{Supported detection} requires assertion,
-mechanism and location; a \emph{targeted false alarm} is an assertion of the targeted
-problem in the repaired version. No second coder was available, so we report no
-inter-annotator agreement.
+\paragraph{Scoring.} Two LLM judges (Claude Sonnet 5.5 and Claude Fable 5.2), blind to the reviewer, label
+each response against the verified reference with a frozen rubric. They agree on whether the targeted
+defect was asserted ($\kappa=0.98$) but less on whether a response contains a factually wrong claim; on
+the 88 disputed responses a third model (Claude Opus 5.5) agreed with Fable in 80, and the author adopted
+Fable as the authoritative judge for that field (one human sanity check; no human coding sample).
 
 \section{Analysis}
 We report supported detection on defective versions and targeted false alarms on
@@ -150,7 +148,7 @@ logistic model, $\mathrm{logit}\,P(Y{=}1)=\beta_0+\beta_{\text{LLM}}+\beta_{\tex
 Eight base cases from one template per case; family and football model are confounded;
 two cases per type make intervals wide and rankings unstable; three runs estimate
 response probabilities imprecisely. Claude helped construct the cases and is also a
-reviewer. The study uses a single human coder. One B1 case is latent on real data (no
+reviewer. Labels come from LLM judges, with one human sanity check and no human coding sample. One B1 case is latent on real data (no
 label changes), so it can only be detected from the code. Packets are short and curated;
 real reviews involve larger code bases.
 
