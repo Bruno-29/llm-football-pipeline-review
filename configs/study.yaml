@@ -1,0 +1,68 @@
+# Study protocol. Fields marked FROZEN must not change after final collection starts.
+study_id: llm-football-review-pilot-2026-11-24
+status: frozen  # frozen 2026-11-24 before final collection; see configs/freeze_record.json
+
+construct:
+  families:
+    A: information leakage (Kapoor & Narayanan 2023 taxonomy)
+    B: label-construction errors (VAEP labels, Decroos et al. 2019)
+  defect_types:  # FROZEN
+    A1: post-shot feature in a model claimed to be pre-shot xG
+    A2: duplicate shot events across train and test under an unseen-event claim
+    B1: VAEP label window crosses a match boundary
+    B2: own goal attributed to the wrong beneficiary team
+
+design:  # FROZEN
+  base_cases_per_type: 2
+  versions: [defective, repaired]
+  repeats_per_version: 3
+  xt_extension: false
+  total_final_reviews: 192  # 8 cases x 2 versions x 4 LLMs x 3 repeats
+
+data:
+  provider: StatsBomb Open Data (https://github.com/hudl/open-data)
+  commit: 4b73468fc5b0f1950f9f66fada70ad3a4f9327cb
+  attribution: "Data: StatsBomb (Hudl). Logo per StatsBomb media pack in published material."
+  samples:
+    - {name: bundesliga_2015_16, competition_id: 9, season_id: 27, role: final}
+    - {name: world_cup_2022, competition_id: 43, season_id: 106, role: final}
+    - {name: euro_2024, competition_id: 55, season_id: 282, role: final}
+    - {name: womens_euro_2025_dev, competition_id: 53, season_id: 315, role: development, max_matches: 6}
+
+libraries:
+  socceraction: {version: 1.5.3, commit: 3ca3ce0b0163352b84a0f7665c647fb4f3f9c3ad}
+
+reviewers:  # FROZEN once status = frozen
+  - id: claude-opus-5-5
+    route: claude-cli-headless
+    flags: --safe-mode --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --system-prompt <prompts/system.txt> --output-format json; cwd ~/.cache/rvw (neutral)
+    sampling: provider default (temperature not settable via CLI)
+    billing: claude.ai Team subscription; reported cost is a list-price equivalent, not a charge
+  - id: claude-haiku-5-5
+    route: claude-cli-headless
+    flags: same as above
+    sampling: provider default
+    billing: same as above
+  - id: qwen3:14b
+    route: ollama-local
+    sampling: {thinking: true, temperature: 0.6, top_p: 0.95, top_k: 20, num_ctx: 16384, num_predict: 8192}  # Qwen3 recommended thinking-mode settings
+  - id: gemma3:12b
+    route: ollama-local
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 64, num_ctx: 16384, num_predict: 4096}  # Gemma 3 recommended settings
+
+collection:
+  budget_usd: 0
+  fresh_session_per_review: true
+  schedule: randomized, interleaving models, cases and versions (seed 20261124)
+  retries: transport failures only, max 2; every attempt logged
+  no_tools_no_browsing: true
+
+annotation:
+  primary_labels: LLM judge claude-sonnet-5-5 (not a reviewer), all responses, blind to reviewer identity, frozen judge prompt prompts/judge_prompt.md
+  human_validation: bruno labels a stratified random sample of 48 responses (model x version x family), blind to reviewer identity and to judge labels
+  reported: human-vs-judge agreement (raw + Cohen kappa) on the 48; results flagged as machine-labelled
+
+analysis:
+  bootstrap: {resamples: 2000, unit: base_case, seed: 20261124}
+  primary_metrics: [supported_detection_rate, targeted_false_alarm_rate, abstention_rate, paired_success]
+  consistency: [exact_three_run_agreement, mean_pairwise_agreement, fleiss_kappa_where_defined]

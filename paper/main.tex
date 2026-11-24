@@ -1,0 +1,159 @@
+\documentclass{article}
+\usepackage[final,main]{neurips_2025}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
+
+\title{Can LLM Reviewers Catch Leakage and Label Errors\\in Football ML Pipelines? A Paired-Intervention Pilot}
+
+\author{Bruno Martins de S\'a Freire\\AI Measurement Science}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We measure whether large language models (LLMs), used as static reviewers, find
+verified methodological defects in football analytics pipelines and avoid alleging
+the same defect once it is repaired. We build eight base cases on public StatsBomb
+event data, two for each of four controlled defect types: post-shot information in a
+pre-shot expected-goals (xG) model, duplicated shots across a train/test split, a VAEP
+label window that crosses a match boundary, and own goals credited to the wrong team.
+Each case exists in a defective and a verified repaired version that differ only in the
+intervention. Four LLMs (Claude Opus 5.5, Claude Haiku 5.5, Qwen3 14B, Gemma 3 12B) each
+review every version three times in fresh sessions (192 reviews). A human coder scores
+responses against a frozen rubric. We report supported detection, targeted false alarms,
+abstention and run-to-run agreement, with uncertainty clustered by base case.
+\pending{one-sentence summary of findings after analysis}
+\end{abstract}
+
+\section{Introduction}
+LLMs are increasingly used to review code and research. A useful reviewer must do two
+things: find a real problem when it is present, and not allege it when it is absent.
+Single-condition benchmarks cannot separate these, because a reviewer that flags
+everything scores well on defective items. We therefore use \emph{paired interventions}:
+each pipeline exists in a defective and a repaired version that differ only in one
+verified mechanism. If a reviewer flags the defective version and not the repaired one,
+the defect, not a surface cue, plausibly caused the judgment.
+
+We restrict ``methodology'' to two defect families that can be verified with
+known-answer tests: \textbf{information leakage} (family A), following the taxonomy of
+\citet{kapoor2023leakage}, and \textbf{label-construction errors} (family B) in VAEP
+labels \citep{decroos2019actions}. Our contribution is a small, fully verified,
+reproducible pilot measuring reviewer accuracy and consistency on these families; it is
+not a benchmark and makes no claim about the original papers or libraries.
+
+\section{Related work}
+\citet{xu2025limitgen} evaluate whether LLMs identify limitations in AI papers using
+controlled limitations. \citet{dycke2026counterfactual} introduce counterfactual tests of
+research logic and report that the automatic reviewers they test were not significantly
+affected by injected flaws. \citet{ou2025claimcheck} show that LLM critiques are often
+weakly grounded in the paper's actual claims, motivating our requirement that a detection
+names the mechanism and location. We transfer the paired-counterfactual idea from paper
+text to executable football pipelines, where the reference answer is checked by code.
+
+\section{Construct and cases}
+\paragraph{Operational definition.} Given a pipeline, its prediction time, its target
+definition and its evaluation claim, a reviewer \emph{detects} a defect when it asserts
+the targeted problem, explains its mechanism and points to its location. This definition
+is ours; families are reported as separate sub-scores, not as one latent skill.
+
+\paragraph{Data.} StatsBomb Open Data \citep{statsbomb2026open} at a pinned commit:
+1.~Bundesliga 2015/16 (the 34 matches available), FIFA World Cup 2022 (64), UEFA Euro 2024
+(51); six matches of UEFA Women's Euro 2025 serve only as development cases. Events are
+converted to SPADL with socceraction 1.5.3 \citep{socceraction}.
+
+\begin{table}[t]
+\centering\small
+\caption{Case design. Each row is one base case with a defective and a repaired version.
+Verification is executed code, independent of the reviewed pipeline.}
+\label{tab:cases}
+\begin{tabular}{llllp{5.3cm}}
+\toprule
+Case & Model & Sample & Intervention & Independent verification (defective / repaired)\\
+\midrule
+A1-1 & xG & Bundesliga & end-location feature & features change when post-shot fields are scrambled: yes / no\\
+A1-2 & xG & World Cup & next-event context (\texttt{shift(-1)}) & shots needing future events: 1423 of 1430 / 0\\
+A2-1 & xG & Bundesliga & merged re-delivery, no de-dup & test rows whose shot is in train: 70 of 259 / 0\\
+A2-2 & xG & World Cup & mirroring before split & test rows whose source shot is in train: 563 of 715 / 0\\
+B1-1 & VAEP & Bundesliga & ungrouped label shift & fixture mismatches 8 / 0; real labels changed 0 (latent)\\
+B1-2 & VAEP & Euro 2024 & library labels on all matches & fixture mismatches 8 / 0; real labels changed 1 / 0\\
+B2-1 & VAEP & Bundesliga & own goal to own team (loop) & fixture 13 / 0; real labels changed 60 / 0\\
+B2-2 & VAEP & World Cup & own goal in goal table & fixture 13 / 0; real labels changed 30 / 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Construction.} Each case is one code template with a named slot; the two
+versions fill only that slot, so a diff shows exactly the intervention
+(Table~\ref{tab:cases}). Both versions are executed on real data and their actual outputs
+are shown to the reviewer. Two cases per type vary data source and implementation
+pathway (e.g.\ a field on the shot row vs.\ a neighbouring event; a custom vectorised
+function vs.\ library misuse). The VAEP reference labels are an independent
+implementation tested on hand-labelled fixtures (ordinary and own goals from both team
+perspectives, match boundaries, horizon edges). During construction we found that
+socceraction~1.5.3 labels do not count StatsBomb own goals, which the converter encodes as
+\texttt{bad\_touch}; we document this as an adaptation, present in both versions of the
+one case (B1-2) that calls the library.
+
+\paragraph{Packets.} Reviewers receive a neutral packet: study summary (purpose,
+prediction time, target, evaluation claim), data description with the first rows, code,
+and run output. Packets carry no condition labels; paired versions differ in length by
+under 2\%. Automated tests check that no answer-key text reaches any prompt.
+
+\section{Protocol}
+\paragraph{Reviewers.} Claude Opus 5.5 and Claude Haiku 5.5 run through the headless
+Claude Code CLI with no tools, no memory, no user instructions and a fixed system prompt;
+temperature is the provider default. Qwen3 14B (thinking mode; temperature 0.6) and Gemma 3
+12B (temperature 1.0) run locally through Ollama with their published recommended
+settings. Results compare configured systems, not architectures.
+
+\paragraph{Prompt and collection.} The prompt asks for a general review of whether the
+material supports the claim, allows ``no problems'' and ``insufficient evidence'', and
+never names the defect families. Each (packet, model, run) is a fresh session in a
+seeded random order; only transport failures are retried, and every attempt is logged.
+Development cases were used only to check format and timing; the prompt was not changed.
+
+\paragraph{Scoring.} One human coder, blind to model and run, codes each response against
+a frozen rubric (target asserted, tentative concern, mechanism, location, abstention,
+valid and invalid other criticisms). \emph{Supported detection} requires assertion,
+mechanism and location; a \emph{targeted false alarm} is an assertion of the targeted
+problem in the repaired version. No second coder was available, so we report no
+inter-annotator agreement.
+
+\section{Analysis}
+We report supported detection on defective versions and targeted false alarms on
+repaired versions separately, by LLM and family, with explicit denominators; abstention
+and tentative concerns separately; paired success (same run index); exact three-run
+agreement, mean pairwise agreement and Fleiss' $\kappa$ where defined. Intervals come from
+a 2{,}000-resample bootstrap of base cases stratified by defect type, keeping both
+versions, all LLMs and runs of a case together; with two cases per type these intervals
+are exploratory, and we add leave-one-case-out sensitivity. An exploratory Bayesian mixed
+logistic model, $\mathrm{logit}\,P(Y{=}1)=\beta_0+\beta_{\text{LLM}}+\beta_{\text{defect}}
++\beta_{\text{LLM}\times\text{defect}}+u_{\text{case}}$, separates sensitivity to the defect
+($\beta_{\text{defect}}$ and its interaction) from a general tendency to accuse
+($\beta_{\text{LLM}}$). It is motivated by, but is not, a Rasch model.
+
+\section{Results}
+\pending{Detection vs.\ false-alarm figure (results/figures/detection\_vs\_false\_alarm.pdf)}
+
+\pending{Case-by-LLM response matrix (results/figures/response\_matrix.pdf)}
+
+\pending{Consistency table and model coefficients; error examples}
+
+\section{Limitations}
+Eight base cases from one template per case; family and football model are confounded;
+two cases per type make intervals wide and rankings unstable; three runs estimate
+response probabilities imprecisely. Claude helped construct the cases and is also a
+reviewer. The study uses a single human coder. One B1 case is latent on real data (no
+label changes), so it can only be detected from the code. Packets are short and curated;
+real reviews involve larger code bases.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
