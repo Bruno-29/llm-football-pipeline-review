@@ -27,11 +27,14 @@ CSS = """
 * { box-sizing:border-box; }
 html, body { margin:0; background:var(--paper); color:var(--ink); font-family:"Helvetica Neue", Arial, sans-serif; }
 .page { width:841mm; height:1189mm; padding:13mm 15mm 10mm; display:flex; flex-direction:column; gap:6mm; overflow:hidden; }
-header { background:var(--navy); color:#fff; border-radius:6mm; padding:11mm 16mm 10mm; display:grid; grid-template-columns: 1fr auto; align-items:end; gap:10mm; }
-header .t { font-size:62pt; font-weight:800; line-height:1.04; letter-spacing:-.01em; margin:0; }
-header .sub { font-size:26pt; margin:5mm 0 0; color:#c9d7ee; line-height:1.3; }
-header .who { text-align:right; font-size:21pt; line-height:1.45; color:#e7edf7; }
-header .who b { font-size:27pt; color:#fff; }
+header { background:var(--navy); color:#fff; border-radius:6mm; padding:10mm 14mm; display:grid; grid-template-columns: 95mm 1fr 120mm; align-items:center; gap:10mm; }
+header .logo-l svg { width:95mm; height:auto; display:block; }
+header .logo-r img { width:120mm; height:auto; display:block; }
+header .ttl { text-align:center; }
+header .t { font-size:54pt; font-weight:800; line-height:1.08; letter-spacing:-.01em; margin:0; }
+header .sub { font-size:21pt; margin:4mm 0 0; color:#c9d7ee; line-height:1.3; }
+header .who { font-size:20pt; margin:4mm 0 0; color:#e7edf7; }
+header .who b { color:#fff; }
 .row { display:grid; gap:7mm; }
 .card { background:#fff; border-radius:5mm; padding:6mm 9mm; box-shadow:0 .6mm 0 var(--line); }
 .card h2 { font-size:29pt; margin:0 0 3.5mm; color:var(--navy); font-weight:800; line-height:1.15; }
@@ -70,13 +73,19 @@ blockquote cite { display:block; font-style:normal; font-size:13.5pt; color:var(
 
 
 def render(T: dict) -> str:
+    import base64
     qr = (OUT / "qr.svg").read_text() if (OUT / "qr.svg").exists() else ""
+    ufmg = (OUT / "assets" / "ufmg-logo.svg").read_text()
+    ufmg = ufmg[ufmg.index("<svg"):]
+    ppgcc = base64.b64encode((OUT / "assets" / "ppgcc-50-horizontal.png").read_bytes()).decode()
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>LLM Reviewers Poster</title>
 <style>{CSS}</style></head><body><div class="page">
 <header>
- <div><p class="t">Can AI reviewers catch bugs<br>in football analytics?</p>
- <p class="sub">{T['subtitle']}</p></div>
- <div class="who"><b>Bruno Martins de Sá Freire</b><br>DCC — UFMG<br>AI Measurement Science · Final Project 2026</div>
+ <div class="logo-l">{ufmg}</div>
+ <div class="ttl"><p class="t">Can AI reviewers catch bugs in football analytics?</p>
+ <p class="sub">{T['subtitle']}</p>
+ <p class="who"><b>Bruno Martins de Sá Freire</b> · DCC — UFMG · AI Measurement Science · Final Project 2026</p></div>
+ <div class="logo-r"><img src="data:image/png;base64,{ppgcc}" alt="PPGCC UFMG 50 anos"></div>
 </header>
 <div class="row" style="grid-template-columns: 0.95fr 1.1fr;">
  <section class="card"><h2><small>The question</small>{T['q_title']}</h2>{T['question']}</section>
