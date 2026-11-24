@@ -99,3 +99,32 @@ if time allows, reported separately.
 suspicious pattern is NOT a defect; asserting it counts as a false alarm. Metrics: supported
 detection on T2 defective, targeted false alarm on T2 repaired and on decoys. Descriptive
 counts per case (n is small).
+
+## E5 — Reproducing a published critical comparison (xT vs VAEP)
+
+Registered 2026-11-24 at the researcher's request, before any E5 data was collected.
+
+**Question.** Given only the two method sources, can an LLM reach the conceptual and empirical
+findings of Van Roy, Robberechts, Decroos and Davis (2020), "Valuing On-the-Ball Actions in
+Soccer: A Critical Comparison of xT and VAEP"? This tests insight beyond defect detection.
+
+**Packet.** `cases/packets/E5-two-methods.md`: Karun Singh's xT blog text (author handles
+removed; "Expected Threat"/"xT" renamed "Zone Threat"/"ZT") and the anonymised VAEP paper
+text from E3 ("AVF"). The comparison paper itself is not shown.
+
+**Reference findings (a-priori difficulty).** C1 xT values only zone-changing actions (easy);
+C2 xT ignores action/game context (easy; partly stated as a design choice in the source);
+C3 xT ignores turnover risk and cannot value failed actions (medium; "only successful moves"
+is stated in the source); C4 coarse grid zeroes short in-zone dribbles (medium); C5 VAEP is
+less interpretable (easy); C6 VAEP player ratings are far less stable across samples because
+goals carry large values (hard, empirical); C7 both favour attacking players (medium);
+C8 VAEP rewards finishing / correlates with goals, xT favours creators / assists (hard);
+C9 no ground truth to decide which is right (easy).
+
+**Design and scoring.** 4 LLMs x 3 runs; local context 32,768. Judges: Sonnet 5.5 (primary)
+and Fable 5.2 (second), prompt `prompts/e5_judge_prompt.md`, marking each finding as
+recovered or not. Report recall per finding and per difficulty level; descriptive only.
+
+**Threats.** The comparison paper has been public since 2020 and the source texts are
+recognisable, so recall may reflect memory rather than reasoning. The reference list is the
+paper's findings, not an exhaustive truth; extra valid points are counted, not penalised.
