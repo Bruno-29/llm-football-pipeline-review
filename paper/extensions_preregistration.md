@@ -128,3 +128,28 @@ recovered or not. Report recall per finding and per difficulty level; descriptiv
 **Threats.** The comparison paper has been public since 2020 and the source texts are
 recognisable, so recall may reflect memory rather than reasoning. The reference list is the
 paper's findings, not an exhaustive truth; extra valid points are counted, not penalised.
+
+## E6 — Football-semantic defects (domain-knowledge hypothesis)
+
+Registered 2026-11-24 at the researcher's request, before any E6 data was collected.
+
+**Hypothesis (researcher's).** Reviewers that catch code and data-science defects may fail
+when detection requires football or data-provider knowledge that the packet does not state.
+Unlike the core packets, E6 packets give the raw schema without explaining the semantics the
+defect depends on.
+
+**Items (verified, `cases/private/verification_e6.json`).**
+- E6-1 (World Cup 2022, VAEP labels): keeps StatsBomb period 5 (penalty shootout); 26
+  shootout goals become label events (40 positive shootout rows, 43 regular rows at the end
+  of extra time mislabelled). `period_id` is not explained in the packet. Repair: periods 1-4.
+- E6-2 (World Cup 2022, per-90 ratings): every appearance counted as 90 minutes, ignoring
+  substitutions and extra time (451 players' minutes off by >10%; top-10 changes by 3).
+  Repair: minute_off - minute_on.
+- E6-3 (Bundesliga, xG): second-half shots are mirrored "because teams switch ends", but
+  StatsBomb coordinates are already oriented to the attacking team in every period (457 of
+  830 shots moved into the shooter's own half). The packet does not state the convention.
+  Repair: no flip.
+
+**Design and scoring.** 6 packets x Claude Opus 5.5 and Haiku 5.5 x 3 runs = 36 reviews (local
+models after the core run, reported separately). Frozen judge prompt, both judges. Compared
+descriptively with the same models' core detection rates (which are 100%).

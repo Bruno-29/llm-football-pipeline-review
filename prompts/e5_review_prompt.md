@@ -1,6 +1,6 @@
 Below are the source texts of two methods for valuing the on-the-ball actions of soccer players. Act as a critical expert reviewer.
 
-Compare the two methods critically. Identify the strengths and weaknesses of each method, and explain how their design choices would change the values of specific actions and the resulting player ratings in practice. Report only points that you can support with the texts or with sound reasoning about the methods.
+Compare the two methods critically. Identify the strengths and weaknesses of each method, and explain how their design choices would change the values of specific actions and the resulting player ratings in practice. Report only points that you can support with the texts or with sound reasoning about the methods. Do not search the web or consult any other source; rely only on your own knowledge and reasoning.
 
 Answer with one JSON object and nothing else, using this structure:
 

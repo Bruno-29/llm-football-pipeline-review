@@ -15,6 +15,9 @@ whether it happened before final data collection.
 | 8 | 2026-11-24 | yes | Development pilot 8 packets x 4 models | 20 of 32 pilot calls collected (16 Claude, 3 Gemma, 1 Qwen3); stopped once timing was measured | Qwen3 thinking mode takes ~11 min per review; the pilot would have delayed final collection |
 | 9 | 2026-11-24 | yes | Matched model settings | Qwen3 runs in thinking mode (~11 min/review) | Researcher chose quality over speed |
 | 10 | 2026-11-24 | yes (no final judge label had been seen by the researcher) | Researcher labels a blinded stratified sample of 48 responses to validate the judge | Second independent LLM judge (Claude Fable 5.2, not a reviewer, not the primary judge) labels every response with the same frozen judge prompt; judge-judge agreement reported per field; researcher inspects one randomly selected example as a sanity check only | Researcher time; this is machine-machine agreement, not human validation, and is reported as such |
+| 11 | 2026-11-24 | yes (E5 results not inspected) | E5 prompt v1 | E5 prompt v2 adds: "Do not search the web or consult any other source; rely only on your own knowledge and reasoning." Partial v1 runs archived unanalysed in results/raw/_archive_e5_prompt_v1 | Researcher request; tools were already disabled, this makes the instruction explicit |
+
+Known non-target issue found during the study: World Cup 2022 action tables include period 5 (penalty shootouts; 26 shootout goals in 5 matches). Core case B2-2 and decoy D2 therefore count shootout goals in their labels in both versions, as do the reference labels used to verify them. The paired contrast is unaffected (identical in both versions); reviewers raising it are coded as valid non-target criticism. Recorded before any local-model review of these cases was judged.
 
 Known confound: the case packets were built with help from Claude (Opus 5.5),
 which is also one of the reviewed models.
