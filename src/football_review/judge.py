@@ -52,6 +52,8 @@ def _judge_dir(role: str, model: str) -> "Path":
 
 def _judge_one(rec: dict, man: dict, role: str, model: str = JUDGE_MODEL) -> dict:
     out = _judge_dir(role, model) / f"{rec['request_id']}.json"
+    if out.exists() and json.loads(out.read_text()).get("status") == "failed":
+        out.unlink()  # transport failure of the judge itself: retry
     if out.exists():
         row = json.loads(out.read_text())
         if row["labels"] is None and row["status"] == "malformed":  # re-parse saved raw text
