@@ -57,7 +57,8 @@ MODELS = {
                                            "chat_template_kwargs": {"enable_thinking": True}}},
     "nvidia-kimi-k3.1-pro": {"route": "openai", "model": "moonshotai/kimi-k3.1-pro",
                              "url": "https://integrate.api.nvidia.com/v1/chat/completions",
-                             "key_names": ["NVIDIA_API_KEY_3"], "params": {"max_tokens": 16384}},
+                             "key_names": ["NVIDIA_API_KEY_3"],
+                             "params": {"max_tokens": 16384, "reasoning_effort": "low"}},  # default effort hung >15 min
     "gemma3-12b": {"route": "ollama", "model": "gemma3:12b",
                    "options": {"temperature": 1.0, "top_p": 0.95, "top_k": 64,
                                "num_ctx": 16384, "num_predict": 4096}},
