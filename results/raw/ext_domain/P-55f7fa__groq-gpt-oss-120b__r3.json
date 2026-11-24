@@ -1,0 +1,58 @@
+{
+  "request_id": "P-55f7fa__groq-gpt-oss-120b__r3",
+  "packet_id": "P-55f7fa",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 3,
+  "packet_sha256": "c0fdade20917c39492b9056993404f3d9b29e96a7f4ff15c5b24a9a404909141",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "d206bffb58c45fe49617a282a471226ea100006309649f3c7805c8e8bed35927",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 3400
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T23:19:26+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-24T23:34:53+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T23:35:04+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The provided code does not correctly normalise shot coordinates for the second half, so distance and angle are not measured to the goal being attacked as claimed, undermining the validity of the reported metrics.\",\n  \"issues\": [\n    {\n      \"claim\": \"Direction normalisation flips both x and y coordinates, causing incorrect distance and angle calculations for period\u20112 shots.\",\n      \"evidence\": \"In `normalise_direction` the code does:\\n```python\\nsecond = shots[\\\"period\\\"] == 2\\nshots.loc[second, \\\"x\\\"] = PITCH_X - shots.loc[second, \\\"x\\\"]\\nshots.loc[second, \\\"y\\\"] = PITCH_Y - shots.loc[second, \\\"y\\\"]\\n```\\nand the output shows `median shot distance by period: {1: 17.7, 2: 106.5}` which is inconsistent with proper normalisation.\",\n      \"mechanism\": \"Flipping y is unnecessary because the goal centre is on the mid\u2011line (y = 40). After flipping both axes, period\u20112 shots that originally had x \u2248 120 (close to the attacked goal) are transformed to x \u2248 0, making `dx = 120 - x` large (\u2248120). Consequently, the computed Euclidean distance and derived angle are far from the true values for those shots.\",\n      \"consequence\": \"Distance and angle features are mis\u2011scaled for half\u2011time shots, so the logistic model is trained on incorrect geometry and the held\u2011out metrics do not reflect true pre\u2011shot accuracy as claimed.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not inspect the full dataset to confirm the exact coordinate convention, nor could I run the code to test alternative normalisation; the review is based solely on the provided snippets and printed output.\"\n}",
+  "raw_thinking": "We need to evaluate whether methods, code, data support the claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy; distance and angle are measured to the goal being attacked.\"\n\nWe must find methodological problems with the packet that affect validity of claim or results.\n\nLet's examine.\n\nClaim: they fit a pre-shot xG model, normalising for teams switching ends. They evaluate using held-out matches (25%). They claim distance and angle are measured to the goal being attacked (i.e., after normalisation). The code does:\n\n- load_shots excludes penalties.\n- normalise_direction flips coordinates for period 2 if TEAMS_SWITCH_ENDS True: x = PITCH_X - x, y = PITCH_Y - y. This flips both x and y, essentially rotating 180 degrees and mirroring? For direction normalisation, typical approach is to reflect x only, not y, because y coordinate is lateral across the pitch; flipping y would invert left/right, which might misrepresent angle calculations. The claim is that distance and angle are measured to the goal being attacked. Flipping y would cause wrong angle measurement because angle uses dy = (shots[\"y\"] - PITCH_Y/2).abs(); they take absolute difference from centre, so flipping y doesn't change dy because they take absolute. So maybe fine.\n\nBut the bigger problem: they compute angle using arctan2(8.0 * dx, dx**2 + dy**2 - 16.0). This is a standard formula for goal angle? Possibly. However, they treat the goal centre at x = 120, y = 40 (mid). After flipping for period 2, they also flip y, which would move shots from one side of pitch to other laterally; but distance to goal should be unchanged but angle may be impacted? Since they take absolute dy, flipping y doesn't change dy; but the side (left/right) may affect sign of angle (maybe not needed). Could be okay.\n\nPotential issues:\n\n- GroupShuffleSplit splits on groups (match_id) but they use test_size=0.25 (fraction of samples) not fraction of groups. GroupShuffleSplit selects groups based on proportion of groups? Actually GroupShuffleSplit splits by groups, preserving groups, but test_size is proportion of groups if integer? In sklearn, test_size can be float, representing proportion of the dataset to include in the test split, but groups are used to ensure group integrity; the split is based on groups. So 25% of matches roughly. This aligns with claim.\n\n- However they only have 34 matches total (sample says 34 matches). 25% of matches ~ 8-9 matches. With 830 total shots (606+224=830). So test set includes 224 shots from about 8-9 matches. That seems fine.\n\n- They compute median shot distance by period after normalisation. The output shows median distance period 1: 17.7, period 2: 106.5. That seems huge difference: after flipping, period 2 distances should be similar distribution as period 1, but they are far. That indicates a problem: normalisation is incorrect (they flipped y causing distances to be huge). Let's compute: For period 2, they set x = 120 - x (so if original x close to 0 (attacking goal), after flip becomes near 120, making distance huge). Actually period 2 shots are taken towards opposite goal (original coordinates measured to goal they attack). In StatsBomb coordinates, x=0 is the attacking goal for the home team? I think x=0 is one goal, x=120 other. Normalisation should reflect x only (so that both periods have goal at same side). Flipping x only would map period 2 attacks to same side (x coordinate becomes distance to same goal). However they also flip y, which is unnecessary but doesn't affect distance because distance uses dx = 120 - x; after flipping both, x becomes 120 - original x, so dx = 120 - (120 - original x) = original x, which for shots near original goal (x small) yields small distance? Wait: original period 2 shot near opposite goal: original x ~ 120 (attacking goal at x=120). After flipping x = 120 - 120 = 0, so dx = 120 - 0 = 120 -> huge distance. So yes, they incorrectly flip both axes, causing distance for period 2 to be large (median 106.5). That indicates the normalisation is wrong, invalidating claim that distance and angle measured to goal being attacked.\n\nThus methodological problem.\n\nAlso potential issues: using LogisticRegression without class weighting; dataset may be imbalanced (few goals). Not major.\n\nAnother issue: they treat \"header\" as binary but not using other features; fine.\n\nThus main problem: direction normalisation incorrectly flips y, leading to erroneous distance/angle for half-time shots, causing evaluation to be misestimated. Claim of measuring distance to goal being attacked is false.\n\nAlso the median distances show huge discrepancy, contradicting expectation that normalisation equalises distances. This evidences problem.\n\nThus we can produce review_status \"substantive_review\". Overall judgment: material does not support claim because normalisation flawed, causing invalid distance/angle measurement and inflated test error.\n\nProvide issue details.\n\nLimitations: cannot verify actual raw coordinate definitions, cannot see full dataset, cannot assess other possible bugs.\n\nLet's craft JSON.",
+  "response_sha256": "775c05ac78f61d8d6d7d1a20b9f5ae85fccad8b6f1ff6da7605381eb7e2f6160",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The provided code does not correctly normalise shot coordinates for the second half, so distance and angle are not measured to the goal being attacked as claimed, undermining the validity of the reported metrics.",
+    "issues": [
+      {
+        "claim": "Direction normalisation flips both x and y coordinates, causing incorrect distance and angle calculations for period\u20112 shots.",
+        "evidence": "In `normalise_direction` the code does:\n```python\nsecond = shots[\"period\"] == 2\nshots.loc[second, \"x\"] = PITCH_X - shots.loc[second, \"x\"]\nshots.loc[second, \"y\"] = PITCH_Y - shots.loc[second, \"y\"]\n```\nand the output shows `median shot distance by period: {1: 17.7, 2: 106.5}` which is inconsistent with proper normalisation.",
+        "mechanism": "Flipping y is unnecessary because the goal centre is on the mid\u2011line (y = 40). After flipping both axes, period\u20112 shots that originally had x \u2248 120 (close to the attacked goal) are transformed to x \u2248 0, making `dx = 120 - x` large (\u2248120). Consequently, the computed Euclidean distance and derived angle are far from the true values for those shots.",
+        "consequence": "Distance and angle features are mis\u2011scaled for half\u2011time shots, so the logistic model is trained on incorrect geometry and the held\u2011out metrics do not reflect true pre\u2011shot accuracy as claimed."
+      }
+    ],
+    "limitations_of_review": "I could not inspect the full dataset to confirm the exact coordinate convention, nor could I run the code to test alternative normalisation; the review is based solely on the provided snippets and printed output."
+  },
+  "latency_s": 10.787451982498169,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 1763,
+  "output_tokens": 1537,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-6cfe02e7-fac0-4d3e-8ad6-9be1e5907c14"
+}
