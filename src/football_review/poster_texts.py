@@ -49,6 +49,14 @@ def main():
                  + (f"Gemma's detection {g['mean']:+.1f} log-odds [{g['lo95']:+.1f}, {g['hi95']:+.1f}]; " if g is not None else "")
                  + f"wrong claims are higher for every other model and {v['mean']:+.1f} [{v['lo95']:+.1f}, "
                  f"{v['hi95']:+.1f}] when the bug is fixed.")
+    sparse = [m for m in ORDER if sum(v["score"] is not None for v in prof[m].values()) < 4]
+    def _core(m):
+        bits = [f"{pct(prof[m]['Code bugs']['score'])} code bugs"]
+        if (prof[m]["Buried detection"]["n"] or 0) >= 10:
+            bits.append(f"{pct(prof[m]['Buried detection']['score'])} buried")
+        return f"{LABEL[m]} " + ", ".join(bits)
+    sparse_line = ("Groq-served models, hard-mode runs still in progress (free-tier limits): "
+                   + "; ".join(_core(m) for m in sparse) + ".") if sparse else ""
     T = {}
     T["subtitle"] = ("We planted verified bugs in real football-analytics code (StatsBomb data), fixed them, "
                      f"and asked {len(ORDER)} AI models, from small open models to Claude Opus, to review both versions.")
@@ -139,6 +147,7 @@ def main():
         "<li><b>Next:</b> human double-coding, larger buried modules, more papers, and the hierarchical "
         "model extended to all 8 models once their hard-mode runs finish.</li></ul>")
     T["code"] = "github.com/Bruno-29/<br>llm-football-pipeline-review"
+    T["sparse_line"] = sparse_line
     (OUT / "texts_v2.json").write_text(json.dumps(T, indent=1))
     print("texts written;", f"core {hits}/{n_def}; models {n_models}; E8 FA: {fa_line}")
 
