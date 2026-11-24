@@ -40,6 +40,15 @@ def main():
     inv = e8d[e8d.model_id.isin(big)].groupby(["model_id", "version"]).has_invalid.mean().unstack()
     inv_line = ", ".join(f"{LABEL[m]} {inv.loc[m, 'defective']:.0%} → <b>{inv.loc[m, 'repaired']:.0%}</b>"
                          for m in big if m in inv.index)
+    import pandas as pd
+    hd = pd.read_csv(REPO_ROOT / "results" / "tables" / "hier_e8_detection.csv").set_index("term")
+    hf = pd.read_csv(REPO_ROOT / "results" / "tables" / "hier_e8_false_accusation.csv").set_index("term")
+    g = hd.loc["C(llm)[T.nvidia-gemma-4-31b]"] if "C(llm)[T.nvidia-gemma-4-31b]" in hd.index else None
+    v = hf.loc["C(version)[T.repaired]"]
+    hier_line = ("Hierarchical logistic model (case random effect, E8): vs Opus, "
+                 + (f"Gemma's detection {g['mean']:+.1f} log-odds [{g['lo95']:+.1f}, {g['hi95']:+.1f}]; " if g is not None else "")
+                 + f"wrong claims are higher for every other model and {v['mean']:+.1f} [{v['lo95']:+.1f}, "
+                 f"{v['hi95']:+.1f}] when the bug is fixed.")
     T = {}
     T["subtitle"] = ("We planted verified bugs in real football-analytics code (StatsBomb data), fixed them, "
                      f"and asked {len(ORDER)} AI models, from small open models to Claude Opus, to review both versions.")
@@ -127,8 +136,7 @@ def main():
         f"{tb['n_discordant']} reviews; a third model sided with Fable in {tb['opus_agrees_with_fable']}/"
         f"{tb['n_discordant']}, and the author adopted Fable.</li>"
         "<li>Hard mode: the judges agree on “wrong claim” in 55/63 double-labelled reviews (87%).</li>"
-        "<li>Hierarchical logistic model (case random effect): vs Opus, Gemma's detection −2.9 log-odds "
-        "[−4.0, −1.9]; wrong claims rise for every other model and by +2.9 [2.4, 3.5] when the bug is fixed.</li>"
+        f"<li>{hier_line}</li>"
         "<li>An authority sentence (“passed an internal audit”) changed nothing (96/96 detected).</li></ul>")
     T["limits"] = (
         "<ul><li>14 bug types, 2–3 runs: pilot-level evidence; few critique items (one paper each).</li>"
