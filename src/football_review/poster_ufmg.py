@@ -54,6 +54,7 @@ li { margin-bottom:1.6mm; }
 .fig.ins { max-height:175mm; }
 .cap { font-size:16pt; color:var(--muted); margin:1mm 0 2mm; text-align:left; }
 .findings { display:grid; grid-template-columns: repeat(3, 1fr); gap:6mm; margin-top:2mm; }
+.findings2 { display:grid; grid-template-columns: 1fr 1fr; gap:7mm; margin-top:3mm; }
 .finding { background:#f6f8fb; border-radius:4mm; padding:4mm 5mm; }
 .finding h4 { font-size:26pt; margin:0 0 2mm; color:var(--navy); }
 .finding .big { font-size:30pt; font-weight:800; color:var(--blue); line-height:1; margin:1mm 0 2mm; }
@@ -94,6 +95,8 @@ def render() -> str:
     # Findings: turn the poster.py cards into compact numbered cards.
     cards = re.findall(r'<section class="card finding"><h2><small>(.*?)</small>(.*?)</h2>(.*?)</section>',
                        T["findings"], flags=re.S)
+    hits_line = re.search(r'<div class="big">(\d+/\d+)', T["findings"]).group(1) + \
+        " bugs found when the packet shows the symptom; buried in correct code with no output, weaker models miss more."
     finds = "".join(f'<div class="finding"><h4>{k + 1} · {title}</h4>{body}</div>'
                     for k, (_, title, body) in enumerate(cards))
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>LLM Reviewers Poster</title>
@@ -117,8 +120,14 @@ def render() -> str:
   <section class="box" style="flex:1"><h2>RESULTS</h2>
    <h3><span>Main result ·</span> {T['hero_title']}</h3>
    {svg('fig_profile_fable.svg', 'fig hero')}
-   <div class="findings">{finds}</div>
-   <h3><span>4 ·</span> {T['insight_title']}</h3>{T['insight']}{svg('fig_insight.svg', 'fig ins')}
+   <div class="findings2">
+    <div class="finding"><h4>1 · Easy with tells, harder when hidden</h4>
+     <p>{hits_line}</p>{svg('fig_tells.svg', 'fig')}</div>
+    <div class="finding"><h4>2 · When nothing is wrong, they invent a bug</h4>
+     <p>Share of hard-mode reviews with a wrong claim. Only Opus stays mostly quiet on correct code.</p>
+     {svg('fig_invent.svg', 'fig')}</div>
+   </div>
+   <h3><span>3 ·</span> {T['insight_title']}</h3>{T['insight']}{svg('fig_insight.svg', 'fig ins')}
   </section>
  </div>
 </div>
