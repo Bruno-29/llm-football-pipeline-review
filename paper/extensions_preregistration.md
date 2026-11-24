@@ -153,3 +153,14 @@ defect depends on.
 **Design and scoring.** 6 packets x Claude Opus 5.5 and Haiku 5.5 x 3 runs = 36 reviews (local
 models after the core run, reported separately). Frozen judge prompt, both judges. Compared
 descriptively with the same models' core detection rates (which are 100%).
+
+## E3/E5 contamination probe
+
+Registered 2026-11-24 after E5 (Claude) showed recovery of the "hard" findings, before any
+probe data was collected. Each reviewer is asked, with no text provided, whether it knows
+the VAEP paper (E3) and the xT-vs-VAEP comparison (E5), and to list from memory the
+authors' stated limitations / the comparison's findings (`src/football_review/probe.py`).
+2 probes x 4 LLMs x 3 runs. The same judges score recalled points against the E3 and E5
+reference lists. Interpretation: findings a model recalls cold are weak evidence of
+reasoning when recovered in E3/E5; findings recovered in E3/E5 but not recalled cold are
+stronger evidence of reasoning (memory cannot be fully excluded either way).
