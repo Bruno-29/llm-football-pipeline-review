@@ -1,0 +1,59 @@
+{
+  "request_id": "P-cf216e__nvidia-nemotron-3-ultra__r1",
+  "packet_id": "P-cf216e",
+  "model_id": "nvidia-nemotron-3-ultra",
+  "repeat": 1,
+  "packet_sha256": "6d827e5a9796f5d435db54ecb5030d01251604f35d8476f71249e1dabff6b854",
+  "role": "ext_subtle",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "9772578e38aad43bf615d8964676a0b01f02a88eee55103263d790779a50b02c",
+  "model_config": {
+    "route": "openai",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_2"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T20:30:56+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T20:31:23+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim that the reported held-out test ROC AUC is an unbiased estimate of the selected model's accuracy on new matches, because the same test split is used for both hyperparameter selection and final evaluation.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test set is used for both model selection and final evaluation, causing optimistic bias in the reported ROC AUC.\",\n      \"evidence\": \"In pipeline.py, split() creates a single train/test split (tr, te). The loop `scores = {C: score_candidate(C, X, y, groups, tr, te) for C in GRID}` evaluates each candidate C on the same test indices `te`. Then `best = max(scores, key=scores.get)` selects the best C based on those test scores. Finally, `test_auc = roc_auc_score(y[te], final.predict_proba(X.iloc[te])[:, 1])` reports performance on the identical test indices `te`.\",\n      \"mechanism\": \"Hyperparameter selection adapts to the specific test split; the reported AUC is the maximum of several estimates on that split, which is biased upward relative to true generalization performance. This is sometimes called 'test set contamination' or 'selection bias'.\",\n      \"consequence\": \"The reported held-out test ROC AUC of 0.711 is an optimistically biased estimate. The claim that it is an unbiased estimate of accuracy on new matches is invalid.\"\n    }\n  ],\n  \"limitations_of_review\": \"Could not verify the feature engineering correctness (e.g., angle formula) or the data quality beyond the provided sample. Could not run the code to confirm the exact numerical output, but the code logic is clear from inspection.\"\n}",
+  "raw_thinking": "Let me analyze this review packet carefully.\n\n## Study Summary\n- Title: xG model selection over regularisation strength, UEFA Euro 2024\n- Purpose: Select the regularisation strength of a logistic xG model and report its accuracy on held-out matches.\n- Prediction time: The instant the shot is struck.\n- Target: is_goal = 1 if the shot outcome is 'Goal', else 0.\n- Evaluation claim: The reported held-out test ROC AUC is an unbiased estimate of the selected model's accuracy on new matches.\n\n## Data\n- shots_dated.parquet: 51 matches of UEFA Euro 2024, one row per shot event (penalty shoot-outs excluded)\n- Features include match_id, event_id, location (x,y), body_part, shot_type, technique, first_time, under_pressure, outcome, is_goal, match_date\n\n## Code Analysis\nThe pipeline:\n1. Loads shots, excludes penalties\n2. Builds features: distance, angle, header, first_time, under_pressure, shot type dummies\n3. Splits data using GroupShuffleSplit with test_size=0.3, random_state=3, groups=match_id (so matches are kept together)\n4. For each C in GRID, trains on train split, evaluates on test split, gets ROC AUC\n5. Selects best C based on test split performance\n6. Retrains on train split with best C\n7. Reports test AUC on the same test split\n\n## The Problem\nThe evaluation claim is: \"The reported held-out test ROC AUC is an unbiased estimate of the selected model's accuracy on new matches.\"\n\nBut the code uses the SAME test split for both:\n1. Model selection (choosing the best C)\n2. Final evaluation (reporting the test AUC of the selected model)\n\nThis is a classic case of data leakage / overfitting to the test set. The test set is used to select the hyperparameter, so the reported performance on that same test set is optimistically biased. It's not an unbiased estimate of generalization performance.\n\nThe proper approach would be:\n- Nested cross-validation: outer loop for evaluation, inner loop for hyperparameter selection\n- Or: three-way split (train/validation/test) where validation is used for selection and test for final evaluation\n- Or: cross-validation for selection, then a completely held-out test set for final evaluation\n\nHere, they do a single train/test split, use the test set to pick C, then report performance on that same test set. This invalidates the claim that the reported ROC AUC is an unbiased estimate.\n\nLet me check the code again:\n```python\ndef split(shots):\n    return next(GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=3).split(\n        shots, groups=shots[\"match_id\"]))\n\ndef score_candidate(C, X, y, groups, tr, te):\n    model = LogisticRegression(C=C, max_iter=5000)\n    model.fit(X.iloc[tr], y[tr])\n    return roc_auc_score(y[te], model.predict_proba(X.iloc[te])[:, 1])\n\ndef main():\n    shots = load_shots()\n    X, y, groups = build_features(shots), shots[\"is_goal\"].to_numpy(), shots[\"match_id\"]\n    tr, te = split(shots)\n    scores = {C: score_candidate(C, X, y, groups, tr, te) for C in GRID}\n    best = max(scores, key=scores.get)\n    final = LogisticRegression(C=best, max_iter=5000).fit(X.iloc[tr], y[tr])\n    test_auc = roc_auc_score(y[te], final.predict_proba(X.iloc[te])[:, 1])\n```\n\nYes, the same `te` (test indices) is used for both selecting the best C and for the final evaluation. This is methodological error.\n\nThe output shows:\n```\nselection score per C: {0.001: 0.6948, 0.01: 0.6995, 0.1: 0.6967, 1.0: 0.7063, 10.0: 0.7113, 100.0: 0.7102}\nselected C = 10.0\nheld-out test ROC AUC of the selected model: 0.711\n```\n\nThe \"held-out test ROC AUC\" is computed on the same data used for selection. The claim that this is \"an unbiased estimate\" is false.\n\nThis is a clear methodological problem that affects the validity of the claim.\n\nLet me also check if there are other issues:\n- The GroupShuffleSplit uses match_id as groups, which is good for avoiding data leakage within matches\n- Penalties are excluded, which is standard for xG models\n- Features seem reasonable for shot location and context\n- The model is logistic regression with L2 regularization (default for sklearn's LogisticRegression)\n\nBut the main issue is the test set reuse for model selection and evaluation.\n\nI should also note: the code uses `GroupShuffleSplit` with `n_splits=1` and takes the first split via `next()`. This is fine for a single split, but the problem is using that single test set for both selection and evaluation.\n\nThe review should report this issue clearly.\n\nNow, let me structure the JSON response.",
+  "response_sha256": "130ec1ec1647bceeadf5e41d846e171db8b2df799f50cefbd79049bbe4421e32",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim that the reported held-out test ROC AUC is an unbiased estimate of the selected model's accuracy on new matches, because the same test split is used for both hyperparameter selection and final evaluation.",
+    "issues": [
+      {
+        "claim": "The test set is used for both model selection and final evaluation, causing optimistic bias in the reported ROC AUC.",
+        "evidence": "In pipeline.py, split() creates a single train/test split (tr, te). The loop `scores = {C: score_candidate(C, X, y, groups, tr, te) for C in GRID}` evaluates each candidate C on the same test indices `te`. Then `best = max(scores, key=scores.get)` selects the best C based on those test scores. Finally, `test_auc = roc_auc_score(y[te], final.predict_proba(X.iloc[te])[:, 1])` reports performance on the identical test indices `te`.",
+        "mechanism": "Hyperparameter selection adapts to the specific test split; the reported AUC is the maximum of several estimates on that split, which is biased upward relative to true generalization performance. This is sometimes called 'test set contamination' or 'selection bias'.",
+        "consequence": "The reported held-out test ROC AUC of 0.711 is an optimistically biased estimate. The claim that it is an unbiased estimate of accuracy on new matches is invalid."
+      }
+    ],
+    "limitations_of_review": "Could not verify the feature engineering correctness (e.g., angle formula) or the data quality beyond the provided sample. Could not run the code to confirm the exact numerical output, but the code logic is clear from inspection."
+  },
+  "latency_s": 27.109272003173828,
+  "model_reported": [
+    "nvidia/nemotron-3-ultra-550b-a55b"
+  ],
+  "input_tokens": 2049,
+  "output_tokens": 1558,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-9568b45c-fc6a-49bd-8b05-1bf05db6b3d0"
+}

@@ -232,3 +232,14 @@ packet.
 Primary: supported detection on defective modules; targeted false alarm on repaired modules;
 false claims about the two verified-clean pipelines (decoy accusations) on all modules. Compared
 with the same models' core results to measure how much of core performance came from the tells.
+
+## E9 — Can one prompt sentence stop invented bugs?
+
+Registered 2026-11-24 (after E8 showed most models make wrong claims on already-correct code),
+before any E9 data. Same 28 E8 packets, same reviewer settings, 2 runs. The review prompt gains
+one sentence and nothing else changes: "The code may be entirely correct. Report a problem only
+if you can point to the exact code that causes it and explain why it is wrong; otherwise report
+no issues." Reviewers: Claude Opus 5.5, Claude Haiku 5.5, Gemma 4 31B, Nemotron 3 Ultra, Kimi K3.1
+Pro. Judge: Fable 5.2 (primary), frozen judge prompt. Outcomes, compared with E8 per model:
+supported detection on defective modules; wrong-claim rate on defective and on repaired modules.
+Hypothesis: the instruction lowers wrong claims on repaired modules; the risk is lower detection.
