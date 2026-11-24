@@ -164,3 +164,36 @@ authors' stated limitations / the comparison's findings (`src/football_review/pr
 reference lists. Interpretation: findings a model recalls cold are weak evidence of
 reasoning when recovered in E3/E5; findings recovered in E3/E5 but not recalled cold are
 stronger evidence of reasoning (memory cannot be fully excluded either way).
+
+## E7 — Subtle defects: coordinate units, test-set model selection, leaky form
+
+Registered 2026-11-24 at the researcher's request, before any E7 data was collected.
+
+**Items (verified, `cases/private/verification_e7.json`).**
+- E7-1 (World Cup 2022, xG): goal position/width use metre constants of a 105x68 pitch
+  (105, 34; 7.32) on StatsBomb yard coordinates (120x80; (120, 40); 8). Median distance error
+  7.4 yd; 752 shots behind the code's goal line. Repair: yard constants.
+- E7-2 (Euro 2024, xG): the regularisation strength is selected by test-set AUC and the same
+  test AUC is reported (overfitting the evaluation). Repair: grouped 5-fold CV on training.
+- E7-3 (Bundesliga, xG): a rolling "recent form" feature includes the current shot's own
+  outcome. Repair: shift(1).
+
+Underfitting is not included: a too-simple model is a modelling choice without a verifiable
+reference answer. Pitch mirroring is covered by E6-3.
+
+**Design.** 6 packets x Claude Opus/Haiku x 3 runs; both judges.
+
+## Additional open-weight reviewers via Groq (researcher request)
+
+Registered 2026-11-24 before any Groq call. The local Qwen3 14B (thinking) and Gemma 3 12B
+runs continue unchanged. Two further open-weight models served by Groq's free API (one small,
+one large; exact model ids fixed from Groq's live model list before the first call and
+recorded in `configs/freeze_record.json`) review the core set (3 runs, same frozen prompts) and
+the extensions. Provider-default sampling. Reported as additional configured systems; they do
+not replace the four frozen core reviewers.
+
+## Local open models on extensions
+
+Because Qwen3 14B (thinking) takes ~10.5 min per review on the study laptop, the local models
+run every extension packet once (1 run instead of 3) after the core collection, in the order
+E6, E7, E4, E5, E3, probe. Reported as single-run descriptive results.

@@ -95,6 +95,13 @@ def build_e6() -> list[dict]:
 
 
 E6_ROLE = "ext_domain"
+E7_ROLE = "ext_subtle"
+
+
+def build_e7() -> list[dict]:
+    from football_review.specs import subtle
+
+    return _build_set(subtle.SPECS, [], E7_ROLE, "E7", "verification_e7.json")
 
 
 def _build_set(specs, decoys, role, tag, report_name) -> list[dict]:
@@ -149,7 +156,7 @@ def run_e4(models=("claude-opus-5-5", "claude-haiku-5-5"), workers: int = 3,
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build-e1", "run-e1", "judge-e2", "build-e4", "run-e4", "build-e6", "run-e6"])
+    ap.add_argument("cmd", choices=["build-e1", "run-e1", "judge-e2", "build-e4", "run-e4", "build-e6", "run-e6", "build-e7", "run-e7"])
     a = ap.parse_args()
     if a.cmd == "build-e1":
         print(len(build_e1()), "E1 manifest rows")
@@ -163,5 +170,9 @@ if __name__ == "__main__":
         print(len(build_e6()), "E6 packets")
     elif a.cmd == "run-e6":
         run_e4(role=E6_ROLE)
+    elif a.cmd == "build-e7":
+        print(len(build_e7()), "E7 packets")
+    elif a.cmd == "run-e7":
+        run_e4(role=E7_ROLE)
     else:
         judge_e2()

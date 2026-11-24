@@ -107,7 +107,49 @@ def call_ollama(cfg: dict, prompt: str) -> dict:
             "provider_session_id": None}
 
 
-ADAPTERS = {"claude": call_claude, "ollama": call_ollama}
+def _groq_key() -> str:
+    import os
+
+    key = os.environ.get("GROQ_API_KEY")
+    env = REPO_ROOT / ".env"
+    if not key and env.exists():
+        for line in env.read_text().splitlines():
+            if line.startswith("GROQ_API_KEY="):
+                key = line.split("=", 1)[1].strip().strip("'\"")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY missing (set it in .env)")
+    return key
+
+
+def call_groq(cfg: dict, prompt: str) -> dict:
+    """OpenAI-compatible Groq chat completions; provider-default sampling unless configured."""
+    body = {"model": cfg["model"],
+            "messages": [{"role": "system", "content": system_prompt()},
+                         {"role": "user", "content": prompt}],
+            **cfg.get("params", {})}
+    headers = {"Authorization": f"Bearer {_groq_key()}"}
+    t0 = time.time()
+    for wait in (0, 20, 60, 120):  # rate-limit backoff counts as transport, not as a response
+        if wait:
+            time.sleep(wait)
+        r = requests.post("https://api.groq.com/openai/v1/chat/completions", json=body,
+                          headers=headers, timeout=600)
+        if r.status_code != 429:
+            break
+    r.raise_for_status()
+    d = r.json()
+    msg = d["choices"][0]["message"]
+    if not (msg.get("content") or "").strip():
+        raise RuntimeError(f"empty content (finish={d['choices'][0].get('finish_reason')})")
+    u = d.get("usage", {})
+    return {"text": msg["content"], "thinking": msg.get("reasoning"), "latency_s": time.time() - t0,
+            "model_reported": [d.get("model")], "input_tokens": u.get("prompt_tokens"),
+            "output_tokens": u.get("completion_tokens"),
+            "stop_reason": d["choices"][0].get("finish_reason"),
+            "list_price_equivalent_usd": 0.0, "provider_session_id": d.get("id")}
+
+
+ADAPTERS = {"claude": call_claude, "ollama": call_ollama, "groq": call_groq}
 
 
 # ------------------------------------------------------------------ parsing
