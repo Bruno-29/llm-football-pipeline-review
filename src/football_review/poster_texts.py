@@ -49,7 +49,8 @@ def main():
                  + (f"Gemma's detection {g['mean']:+.1f} log-odds [{g['lo95']:+.1f}, {g['hi95']:+.1f}]; " if g is not None else "")
                  + f"wrong claims are higher for every other model and {v['mean']:+.1f} [{v['lo95']:+.1f}, "
                  f"{v['hi95']:+.1f}] when the bug is fixed.")
-    sparse = [m for m in ORDER if sum(v["score"] is not None for v in prof[m].values()) < 4]
+    from football_review.profile import n_shown
+    sparse = [m for m in ORDER if n_shown(prof[m]) < 4]
     def _core(m):
         bits = [f"{pct(prof[m]['Code bugs']['score'])} code bugs"]
         if (prof[m]["Buried detection"]["n"] or 0) >= 10:
