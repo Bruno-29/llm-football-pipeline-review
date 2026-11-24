@@ -181,7 +181,7 @@ def fig_insight() -> dict:
              ("E3", "L4", "scouts' trust")]
     out = {}
     models = ["claude-opus-5-5", "claude-haiku-5-5"]
-    fig, axes = plt.subplots(1, 2, figsize=(10.4, 3.9), sharey=True, gridspec_kw={"wspace": 0.08})
+    fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.6), sharey=True, gridspec_kw={"wspace": 0.08})
     for ax, m in zip(axes, models):
         for k, (src, key, label) in enumerate(items):
             txt = e5 if src == "E5" else e3
@@ -192,17 +192,17 @@ def fig_insight() -> dict:
             ax.plot([mem, with_text], [k, k], color=GRID, lw=3, zorder=1)
             ax.plot(mem, k, "o", ms=10, color="#9a9a92", mec="white", mew=2, zorder=2)
             ax.plot(with_text, k, "o", ms=10, color="#1baf7a", mec="white", mew=2, zorder=3)
-        ax.set_yticks(range(len(items)), [f"{s}·{k} {l}" for s, k, l in items], fontsize=10, color=INK)
+        ax.set_yticks(range(len(items)), [l for s, k, l in items], fontsize=13, color=INK)
         ax.invert_yaxis()
         ax.set_xlim(-0.08, 1.08)
-        ax.set_xticks([0, 1 / 3, 2 / 3, 1], ["0/3", "1/3", "2/3", "3/3"])
-        ax.set_title(LABEL[m], fontsize=12, color=INK, loc="left")
+        ax.set_xticks([0, 1 / 3, 2 / 3, 1], ["0/3", "1/3", "2/3", "3/3"], fontsize=12)
+        ax.set_title(LABEL[m], fontsize=14, color=INK, loc="left", fontweight="bold")
         _style(ax)
     from matplotlib.lines import Line2D
     axes[0].legend(handles=[Line2D([], [], marker="o", ls="", color="#1baf7a", ms=9, label="found when given the texts"),
                             Line2D([], [], marker="o", ls="", color="#9a9a92", ms=9, label="recalled from memory (no text)")],
-                   loc="lower center", bbox_to_anchor=(1.0, 1.08), ncol=2, frameon=False, fontsize=10)
-    fig.subplots_adjust(left=0.27, right=0.98, top=0.80, bottom=0.10, wspace=0.08)
+                   loc="lower center", bbox_to_anchor=(1.0, 1.1), ncol=2, frameon=False, fontsize=13)
+    fig.subplots_adjust(left=0.25, right=0.98, top=0.78, bottom=0.10, wspace=0.08)
     fig.savefig(OUT / "fig_insight.svg")
     plt.close(fig)
     return out

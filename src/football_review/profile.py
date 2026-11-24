@@ -91,22 +91,20 @@ def figure(prof: dict, path) -> None:
                 ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, facecolor="#f3f3f0",
                                            edgecolor="white", lw=0))
             else:
-                ax.text(j, i - 0.08, f"{v:.0%}", ha="center", va="center", fontsize=19,
+                ax.text(j, i, f"{v:.0%}", ha="center", va="center", fontsize=22,
                         fontweight="bold", color="white" if v >= 0.62 else "#1d1d1b")
-                ax.text(j, i + 0.27, f"n={prof[m][c]['n']}", ha="center", va="center", fontsize=9,
-                        color="white" if v >= 0.62 else "#5f5f5a")
     for j in range(len(cats) + 1):
         ax.axvline(j - .5, color="white", lw=3)
     for i in range(len(models) + 1):
         ax.axhline(i - .5, color="white", lw=3)
     for x in (2.5, 4.5):
         ax.axvline(x, color="#1f3a5f", lw=3.5)
-    ax.set_xticks(range(len(cats)), cats, fontsize=13, color="#1d1d1b")
+    ax.set_xticks(range(len(cats)), [c.replace(" ", "\n", 1) if len(c) > 12 else c for c in cats], fontsize=16, color="#1d1d1b")
     ax.xaxis.tick_top()
-    ax.set_yticks(range(len(models)), [LABEL[m] for m in models], fontsize=14, color="#1d1d1b")
+    ax.set_yticks(range(len(models)), [LABEL[m] for m in models], fontsize=17, color="#1d1d1b")
     groups = [("WITH TELLS", 1.0), ("REALISTIC (E8)", 3.5), ("CRITIQUE", 5.5)]
     for g, x in groups:
-        ax.text(x, -1.25, g, ha="center", va="bottom", fontsize=14, fontweight="bold", color="#1f3a5f")
+        ax.text(x, -1.45, g, ha="center", va="bottom", fontsize=17, fontweight="bold", color="#1f3a5f")
     for s in ax.spines.values():
         s.set_visible(False)
     ax.tick_params(length=0)

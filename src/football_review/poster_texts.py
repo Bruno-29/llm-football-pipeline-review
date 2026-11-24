@@ -27,8 +27,8 @@ def main():
     n_models = core.model_id.nunique()
     tb = json.loads((REPO_ROOT / "results" / "tables" / "tiebreak_invalid_claims.json").read_text())["summary"]
     e8 = {m: prof[m] for m in ORDER if prof.get(m, {}).get("No false accusations", {}).get("n", 0) >= 10}
-    fa_line = "<br>".join(f"{LABEL[m]}: <b>{pct(1 - v['No false accusations']['score'])}</b> "
-                          f"<span>(n={v['No false accusations']['n']})</span>" for m, v in e8.items())
+    fa_line = "<br>".join(f"{LABEL[m]}: <b>{pct(1 - v['No false accusations']['score'])}</b>"
+                          for m, v in e8.items())
     bur = {m: prof[m]["Buried detection"] for m in ORDER if prof.get(m, {}).get("Buried detection", {}).get("n", 0) >= 10}
     bur_line = ", ".join(f"{LABEL[m]} {pct(v['score'])}" for m, v in bur.items())
     e6m = {m: prof[m]["Football semantics"] for m in ORDER if prof.get(m, {}).get("Football semantics", {}).get("n", 0) >= 6}
@@ -91,34 +91,29 @@ def main():
     T["findings"] = (
         '<section class="card finding"><h2><small>Code bugs</small>Easy with tells, harder when hidden</h2>'
         f'<div class="big">{hits}/{n_def}<span>&nbsp;found when the packet shows the symptom ({n_models} models)</span></div>'
-        "<p>Bury the same bug in a 3-pipeline module with no output and no rule stated, and detection "
-        f"drops for weaker models: {bur_line}.</p>"
+        f"<p>Buried among correct code, no output: {bur_line}.</p>"
         '<blockquote class="good">“The shifts run over the whole concatenated table … the K=10 window for a '
-        'match\'s final actions reads actions from the next match.”<cite>Claude Haiku 5.5 · B1, cross-match label window</cite></blockquote></section>'
+        'match\'s final actions reads actions from the next match.” — Claude Haiku 5.5 · B1, cross-match label window</blockquote></section>'
         '<section class="card finding"><h2><small>False accusations</small>Where models really differ</h2>'
         f'<p class="fa">{fa_line}</p>'
-        "<p>Share of hard-mode reviews with a wrong claim, mostly accusing verified-correct code.</p>"
-        f"<p><b>When nothing is wrong, they invent a bug.</b> Wrong-claim rate, bug present → bug fixed: "
-        f"{inv_line}.</p>"
+        "<p>Hard-mode reviews with a wrong claim.</p>"
+        f"<p><b>When nothing is wrong, they invent a bug</b> (bug present → fixed): {inv_line}.</p>"
         '<blockquote>“The only normalisation step is guarded by a flag that is set to False, so the function '
-        'returns an unmodified copy of the shots.”<cite>Claude Haiku 5.5 · wrong: StatsBomb coordinates are '
-        'already oriented to the attacked goal</cite></blockquote></section>'
+        'returns an unmodified copy of the shots.” — Haiku, wrongly: StatsBomb data is already oriented.'
+        '</blockquote></section>'
         '<section class="card finding"><h2><small>Football semantics</small>Knowledge inside code</h2>'
-        "<p>Bugs only visible with football/data knowledge: penalty-shootout kicks counted as goals, every player "
-        "credited with 90 minutes, a second “half-time flip” of already-oriented StatsBomb data.</p>"
-        f"<p>Balanced accuracy so far: {e6_line}. Caveat from our independent review: run outputs partly "
-        "revealed these bugs, so hard mode (E8) removes outputs and rule statements.</p></section>")
+        "<p>Shootout kicks counted as goals, every player credited with 90 minutes, a second “half-time flip” "
+        "of already-oriented StatsBomb data.</p>"
+        f"<p>{e6_line}.</p></section>")
     T["insight_title"] = "Comparing xT and VAEP like an expert"
     T["insight"] = (
-        "<p>Given only the method texts (names hidden), reviewers were asked to compare the Markov-chain xT "
-        "with the gradient-boosted VAEP. We scored recovery of 9 findings from a published critical comparison "
-        "(Van Roy et al., 2020).</p>"
+        "<p>Given only the method texts, reviewers compared Markov-chain xT with gradient-boosted VAEP; we "
+        "scored 9 findings of a published comparison [2].</p>"
         '<blockquote class="good">“The state after a goal has a scoring value of 1, so the shot\'s value equals '
         "the goal outcome minus the pre-shot probability. That is, the shot's value is the finishing residual.”"
-        "<cite>Claude Opus 5.5 · i.e. VAEP rewards lucky finishing, so player ratings are unstable; xT only "
-        "credits ball progression and favours creators</cite></blockquote>"
-        "<p>Opus derived these two hardest findings in 3/3 runs with the texts, but recalled them 0/3 (stability) "
-        "and 1/3 (finishing) from memory alone: evidence of reasoning, though memory cannot be fully excluded.</p>")
+        " — Claude Opus 5.5</blockquote>"
+        "<p>Opus found the two hardest findings in 3/3 runs with the texts but recalled them 0/3 and 1/3 from "
+        "memory: evidence of reasoning.</p>")
     T["takeaways"] = (
         "<ul><li><b>LLMs catch leakage and label bugs</b>, but only the strongest still do when the bug is "
         "hidden in realistic code without telltale output.</li>"
@@ -126,8 +121,8 @@ def main():
         "report a defect; smaller models also misread football/provider conventions.</li>"
         "<li><b>Expert-level critique scales with the model:</b> only the strongest model consistently "
         "reasons its way to non-obvious method weaknesses.</li>"
-        "<li><b>Measurement lesson:</b> easy, self-revealing test items saturate; hide the answer and add "
-        "correct-but-suspicious code to see real differences.</li></ul>")
+        "<li><b>Measurement lesson:</b> self-revealing items saturate; hidden bugs and correct-but-suspicious "
+        "code reveal real differences.</li></ul>")
     T["rigour"] = (
         "<ul><li>Every bug and every repair verified by executable tests; packets rebuilt byte-identical from a "
         "fresh clone (24/24).</li>"
@@ -135,14 +130,12 @@ def main():
         "<li>Two judges agree on “found the bug” (κ = 0.98). On “wrong claim” they disagreed in "
         f"{tb['n_discordant']} reviews; a third model sided with Fable in {tb['opus_agrees_with_fable']}/"
         f"{tb['n_discordant']}, and the author adopted Fable.</li>"
-        "<li>Hard mode: the judges agree on “wrong claim” in 55/63 double-labelled reviews (87%).</li>"
         f"<li>{hier_line}</li>"
-        "<li>An authority sentence (“passed an internal audit”) changed nothing (96/96 detected).</li></ul>")
+        "</ul>")
     T["limits"] = (
         "<ul><li>14 bug types, 2–3 runs: pilot-level evidence; few critique items (one paper each).</li>"
-        "<li>Judges, tie-breaker and two reviewers are all Claude models; one human sanity check only.</li>"
-        "<li>Open models served by different providers (Groq, NVIDIA); some cells still running.</li>"
-        "<li>Cases were built with Claude's help; one hard-mode claim has a wording artefact (deviation 17).</li>"
+        "<li>Judges, tie-breaker and two reviewers are all Claude models; a few human sanity checks.</li>"
+        "<li>Open models served by Groq and NVIDIA; some runs still in progress.</li>"
         "<li><b>Next:</b> human double-coding, larger buried modules, more papers, and the hierarchical "
         "model extended to all 8 models once their hard-mode runs finish.</li></ul>")
     T["code"] = "github.com/Bruno-29/<br>llm-football-pipeline-review"

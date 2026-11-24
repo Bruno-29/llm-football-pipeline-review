@@ -26,25 +26,25 @@ header { background:var(--navy); border-radius:6mm; padding:9mm 12mm; display:gr
 .logobox svg .st0, .logobox svg path, .logobox svg polygon { fill:#1d1d1b !important; }
 header .ttl { text-align:center; color:#fff; }
 header .t { font-family: Georgia, "Times New Roman", serif; font-size:50pt; font-weight:700; line-height:1.12; margin:0; }
-header .a { font-size:24pt; font-weight:700; margin:5mm 0 1.5mm; }
-header .s { font-size:18pt; margin:0; color:#dfe6f1; line-height:1.35; }
+header .a { font-size:28pt; font-weight:700; margin:5mm 0 1.5mm; }
+header .s { font-size:22pt; margin:0; color:#dfe6f1; line-height:1.35; }
 header img { width:118mm; height:auto; display:block; }
 .body { display:grid; grid-template-columns: 37% 1fr; gap:7mm; flex:1; min-height:0; }
 .col { display:flex; flex-direction:column; gap:7mm; min-height:0; }
 .box { border:1.8mm solid var(--navy); border-radius:6mm; padding:7mm 9mm; background:#fff; }
-.box h2 { font-family: Georgia, "Times New Roman", serif; font-size:29pt; letter-spacing:.04em; color:var(--navy); margin:0 0 4mm; padding-bottom:2.5mm; border-bottom:.8mm solid var(--line); }
-.box h3 { font-size:21pt; margin:5mm 0 2mm; color:var(--ink); }
+.box h2 { font-family: Georgia, "Times New Roman", serif; font-size:36pt; letter-spacing:.04em; color:var(--navy); margin:0 0 4mm; padding-bottom:2.5mm; border-bottom:.8mm solid var(--line); }
+.box h3 { font-size:27pt; margin:5mm 0 2mm; color:var(--ink); }
 .box h3 span { color:var(--navy); }
-p, li, td { font-size:21pt; line-height:1.38; }
+p, li, td { font-size:25pt; line-height:1.36; }
 p { margin:0 0 2.5mm; text-align:justify; }
 ul, ol { margin:0; padding-left:8mm; }
 li { margin-bottom:1.6mm; }
-.q { background:var(--tint); border-radius:4mm; padding:5mm 7mm; margin:3mm 0; font-weight:700; font-size:22pt; color:var(--navy); line-height:1.32; text-align:left; }
+.q { background:var(--tint); border-radius:4mm; padding:5mm 7mm; margin:3mm 0; font-weight:700; font-size:27pt; color:var(--navy); line-height:1.32; text-align:left; }
 .metrics { display:flex; flex-direction:column; gap:3mm; }
 .metric { border-left:1.6mm solid var(--navy); padding:.5mm 0 .5mm 4mm; }
-.metric i { font-style:normal; font-size:16pt; color:var(--navy); font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
-.metric b { display:block; font-size:21pt; margin:.5mm 0; }
-.metric p { font-size:19.5pt; margin:0; }
+.metric i { font-style:normal; font-size:20pt; color:var(--navy); font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
+.metric b { display:block; font-size:25pt; margin:.5mm 0; }
+.metric p { font-size:23pt; margin:0; }
 .metric strong { font-weight:800; }
 .steps { counter-reset:s; margin:0; padding:0; list-style:none; }
 .steps li { margin:0 0 2.2mm; padding-left:10mm; position:relative; }
@@ -55,22 +55,22 @@ li { margin-bottom:1.6mm; }
 .cap { font-size:16pt; color:var(--muted); margin:1mm 0 2mm; text-align:left; }
 .findings { display:grid; grid-template-columns: repeat(3, 1fr); gap:6mm; margin-top:2mm; }
 .finding { background:#f6f8fb; border-radius:4mm; padding:4mm 5mm; }
-.finding h4 { font-size:21pt; margin:0 0 2mm; color:var(--navy); }
+.finding h4 { font-size:26pt; margin:0 0 2mm; color:var(--navy); }
 .finding .big { font-size:30pt; font-weight:800; color:var(--blue); line-height:1; margin:1mm 0 2mm; }
-.finding .big span { font-size:14pt; color:var(--muted); font-weight:600; }
-.finding p { font-size:18.5pt; text-align:left; }
-.fa { font-size:19.5pt; line-height:1.4; margin:0 0 2mm; }
-.fa b { color:var(--orange); font-size:17pt; }
+.finding .big span { font-size:23pt; color:var(--muted); font-weight:600; }
+.finding p { font-size:23pt; text-align:left; }
+.fa { font-size:23pt; line-height:1.4; margin:0 0 2mm; }
+.fa b { color:var(--orange); font-size:23pt; }
 .fa span { color:var(--muted); font-size:12pt; }
-blockquote { margin:2mm 0 0; padding:1.5mm 0 1.5mm 4mm; border-left:1.4mm solid var(--orange); font-size:16pt; line-height:1.3; font-style:italic; color:#33332f; }
+blockquote { margin:2mm 0 0; padding:1.5mm 0 1.5mm 4mm; border-left:1.4mm solid var(--orange); font-size:22pt; line-height:1.3; font-style:italic; color:#33332f; }
 blockquote.good { border-left-color:var(--green); }
 blockquote cite { display:block; font-style:normal; font-size:13.5pt; color:var(--muted); margin-top:1mm; }
 .bottom { display:grid; grid-template-columns: 1fr 30% 15%; gap:7mm; }
-.refs li { font-size:16pt; line-height:1.28; margin-bottom:1.2mm; }
+.refs li { font-size:21pt; line-height:1.28; margin-bottom:1.2mm; }
 .code { text-align:center; }
-.code p { text-align:center; font-size:14pt; }
+.code p { text-align:center; font-size:21pt; }
 .qr { width:80%; height:auto; display:block; margin:0 auto 2mm; }
-.small p, .small li { font-size:17pt; }
+.small p, .small li { font-size:23pt; }
 """
 
 
@@ -116,7 +116,7 @@ def render() -> str:
  <div class="col">
   <section class="box" style="flex:1"><h2>RESULTS</h2>
    <h3><span>Main result ·</span> {T['hero_title']}</h3>
-   {svg('fig_profile_fable.svg', 'fig hero')}<p class="cap">{T['hero_legend']}</p>
+   {svg('fig_profile_fable.svg', 'fig hero')}
    <div class="findings">{finds}</div>
    <h3><span>4 ·</span> {T['insight_title']}</h3>{T['insight']}{svg('fig_insight.svg', 'fig ins')}
   </section>
