@@ -150,15 +150,15 @@ def main():
     T["sparse_line"] = sparse_line
     T["lens"] = (
         "<ul>"
-        "<li><b>Validity (Ch. 1).</b> Each bug has a repair that differs in one line, so if a model flags the "
+        "<li><b>Validity.</b> Each bug has a repair that differs in one line, so if a model flags the "
         "defect but not the repair, the defect caused the response (Borsboom). Further evidence (Messick): hidden "
         "tells, decoys, an authority cue that changed nothing, and a memory probe for contamination.</li>"
-        "<li><b>Reliability (Ch. 5).</b> Consistency is not accuracy: repeated runs agree 93% on the core, yet "
+        "<li><b>Reliability.</b> Consistency is not accuracy: repeated runs agree 93% on the core, yet "
         "Gemma repeats its wrong claims in 100% of paired runs, stably wrong. Judges as raters: κ = 0.98 on "
         "“found the bug”.</li>"
-        "<li><b>Item information (Ch. 5).</b> Items every model solves carry no information; hiding the "
+        "<li><b>Item information.</b> Items every model solves carry no information; hiding the "
         "answer (E8) restored discrimination between models.</li>"
-        "<li><b>Models (Ch. 3).</b> LLM = respondent, case = item: a hierarchical logistic model with a case "
+        "<li><b>Models.</b> LLM = respondent, case = item: a hierarchical logistic model with a case "
         "random effect (the analogue of Rasch item difficulty). "
         + (f"Gemma's detection {g['mean']:+.1f} log-odds vs Opus; " if g is not None else "")
         + f"a fixed bug raises wrong claims by {v['mean']:+.1f}.</li></ul>")
