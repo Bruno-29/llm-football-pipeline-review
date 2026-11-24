@@ -102,8 +102,8 @@ def test_parse_review_keeps_malformed_visible():
 
 def test_schedule_is_deterministic_and_complete():
     _manifest()
-    a = runner.build_schedule("final", 3, list(runner.MODELS))
-    b = runner.build_schedule("final", 3, list(runner.MODELS))
+    a = runner.build_schedule("final", 3, runner.CORE_MODELS)
+    b = runner.build_schedule("final", 3, runner.CORE_MODELS)
     assert [r["request_id"] for r in a] == [r["request_id"] for r in b]
     assert len(a) == 16 * 4 * 3
     assert len({r["request_id"] for r in a}) == len(a)

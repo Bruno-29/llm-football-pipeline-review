@@ -108,11 +108,11 @@ def label_all(role: str, workers: int = 3, model: str = JUDGE_MODEL) -> pd.DataF
 
 def human_sample(role: str) -> list[str]:
     """Stratified random sample drawn from the fixed schedule (independent of completion)."""
-    from football_review.runner import MODELS, build_schedule
+    from football_review.runner import CORE_MODELS, build_schedule
 
     man = _manifest()
     strata: dict[tuple, list[str]] = {}
-    for r in build_schedule(role, 3, list(MODELS)):
+    for r in build_schedule(role, 3, CORE_MODELS):
         m = man[r["packet_id"]]
         strata.setdefault((r["model_id"], m["version"], m["family"]), []).append(r["request_id"])
     rng = random.Random(SEED)

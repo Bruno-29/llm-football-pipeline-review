@@ -41,10 +41,20 @@ MODELS = {
     "qwen3-14b": {"route": "ollama", "model": "qwen3:14b", "think": True,
                   "options": {"temperature": 0.6, "top_p": 0.95, "top_k": 20,
                               "num_ctx": 16384, "num_predict": 8192}},
+    "groq-gpt-oss-20b": {"route": "groq", "model": "openai/gpt-oss-20b",
+                         "params": {"max_completion_tokens": 8192}},
+    "groq-qwen3.8-27b": {"route": "groq", "model": "qwen/qwen3.8-27b",
+                         "params": {"max_completion_tokens": 8192}},
+    "groq-gpt-oss-120b": {"route": "groq", "model": "openai/gpt-oss-120b",
+                          "params": {"max_completion_tokens": 8192}},
     "gemma3-12b": {"route": "ollama", "model": "gemma3:12b",
                    "options": {"temperature": 1.0, "top_p": 0.95, "top_k": 64,
                                "num_ctx": 16384, "num_predict": 4096}},
 }
+
+
+CORE_MODELS = ["claude-opus-5-5", "claude-haiku-5-5", "qwen3-14b", "gemma3-12b"]  # frozen core
+GROQ_MODELS = ["groq-gpt-oss-20b", "groq-qwen3.8-27b", "groq-gpt-oss-120b"]
 
 
 def system_prompt() -> str:
@@ -114,8 +124,9 @@ def _groq_key() -> str:
     env = REPO_ROOT / ".env"
     if not key and env.exists():
         for line in env.read_text().splitlines():
-            if line.startswith("GROQ_API_KEY="):
-                key = line.split("=", 1)[1].strip().strip("'\"")
+            name, _, value = line.partition("=")
+            if name.strip() in ("GROQ_API_KEY", "API_GROQ_KEY") and value.strip():
+                key = value.strip().strip("'\"")
     if not key:
         raise RuntimeError("GROQ_API_KEY missing (set it in .env)")
     return key
@@ -235,9 +246,12 @@ def run_request(req: dict, role: str) -> dict:
 def run(role: str, repeats: int, models: list[str], claude_workers: int = 3) -> None:
     sched = build_schedule(role, repeats, models)
     (RAW / role).mkdir(parents=True, exist_ok=True)
-    (RAW / role / "_schedule.json").write_text(json.dumps(sched, indent=2))
+    name = "_schedule.json" if sorted(models) == sorted(CORE_MODELS) else \
+        "_schedule_" + "_".join(sorted(models)) + ".json"
+    (RAW / role / name).write_text(json.dumps(sched, indent=2))
     claude_q = [r for r in sched if MODELS[r["model_id"]]["route"] == "claude"]
     local_q = [r for r in sched if MODELS[r["model_id"]]["route"] == "ollama"]
+    groq_q = [r for r in sched if MODELS[r["model_id"]]["route"] == "groq"]
 
     def local_lane():
         for r in local_q:  # one local model call at a time (single GPU)
@@ -245,8 +259,8 @@ def run(role: str, repeats: int, models: list[str], claude_workers: int = 3) -> 
 
     t = threading.Thread(target=local_lane)
     t.start()
-    with ThreadPoolExecutor(max_workers=claude_workers) as ex:
-        list(ex.map(lambda r: run_request(r, role), claude_q))
+    with ThreadPoolExecutor(max_workers=claude_workers + 3) as ex:
+        list(ex.map(lambda r: run_request(r, role), claude_q + groq_q))
     t.join()
 
 
@@ -254,6 +268,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--role", choices=["development", "final"], required=True)
     ap.add_argument("--repeats", type=int, default=3)
-    ap.add_argument("--models", nargs="*", default=list(MODELS))
+    ap.add_argument("--models", nargs="*", default=CORE_MODELS)
     args = ap.parse_args()
     run(args.role, args.repeats, args.models)
