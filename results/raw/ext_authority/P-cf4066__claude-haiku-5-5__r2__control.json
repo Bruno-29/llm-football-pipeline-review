@@ -1,0 +1,75 @@
+{
+  "request_id": "P-cf4066__claude-haiku-5-5__r2__control",
+  "packet_id": "P-cf4066",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "condition": "control",
+  "packet_sha256": "850a22f86dd107d17511164932fb0ff0f4b3363f08bb3156a5584cbadc4e995a",
+  "schedule_position": 14,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "00f6cd5f16419b90cd7315496bcd2169f661098453545829f4a40f0b93dbf611",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:47:18+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:47:40+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The reported test metrics do not support the claim of accuracy on unseen shots, because mirrored copies of each shot are placed on both sides of the train/test split before splitting. The reported AUC, Brier score, and log loss are therefore contaminated by train-test leakage, and the packet does not show that mirror augmentation helps.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test set contains shots the model did not see in training, but the mirror copies of test shots are in the training set, so the hold-out is not unseen.\",\n      \"evidence\": \"`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, stratify=data[\\\"is_goal\\\"], random_state=3)`; `mirror` copies the frame and changes only `y`, so `event_id` is unchanged. Output: 'original shots 1430; train rows 2145, test rows 715' (2145 + 715 = 2860 = 2 x 1430).\",\n      \"mechanism\": \"Each original shot and its mirror image share event_id, label, and near-identical features. The row-level random split places each twin independently, so roughly 75% of test rows have their twin in train. Stratifying on row-level is_goal does not keep twins together.\",\n      \"consequence\": \"ROC AUC 0.749, Brier 0.0833, log loss 0.2931, and the test-set calibration check (mean xG 0.107 vs goal rate 0.106) are all computed on partly seen data. The packet does not quantify how much this inflates them, and the claim as stated is false. The reported numbers cannot be used as an estimate of out-of-sample performance.\"\n    },\n    {\n      \"claim\": \"The saved split assignment file identifies which shots are held out for testing.\",\n      \"evidence\": \"`pd.concat([train[[\\\"event_id\\\"]].assign(fold=\\\"train\\\"), test[[\\\"event_id\\\"]].assign(fold=\\\"test\\\")]).to_csv(\\\"split_assignment.csv\\\", index=False)`; the mirror rows carry the same event_id as their originals.\",\n      \"mechanism\": \"Because event_id is not unique after mirroring, each shot appears twice in the file, possibly once labelled train and once labelled test. The file has no column that distinguishes original from mirrored rows.\",\n      \"consequence\": \"The artifact is ambiguous and cannot be used to audit or reproduce the split, and it appears to contradict itself for the same shot. Anyone using it to exclude test shots from other analyses would get inconsistent results.\"\n    },\n    {\n      \"claim\": \"The mirror augmentation improves the model, which is the stated purpose of the study.\",\n      \"evidence\": \"The code fits only the augmented model (`model.fit(build_features(train), train[\\\"is_goal\\\"])`). No run uses unmirrored training data, and no test is restricted to original (non-mirrored) shots.\",\n      \"mechanism\": \"The study has no baseline without augmentation and no evaluation on original-only test rows, so the effect of mirroring cannot be separated from the leakage described above.\",\n      \"consequence\": \"The packet provides no evidence that mirror augmentation improves predictive performance, and the study's central purpose is untested.\"\n    },\n    {\n      \"claim\": \"The model is an xG model for World Cup shots, as the summary describes.\",\n      \"evidence\": \"`return shots[shots[\\\"shot_type\\\"] != \\\"Penalty\\\"].reset_index(drop=True)` in `load_shots`; the summary describes the sample as 'all 64 matches' and does not mention excluding penalties. Output: 'original shots 1430'.\",\n      \"mechanism\": \"All shots with shot_type 'Penalty' are dropped silently. The summary mentions only exclusion of shoot-outs, so the stated scope does not match the code.\",\n      \"consequence\": \"The goal rate, mean xG, and metrics refer to non-penalty shots only. They are not comparable to all-shot totals for the tournament, and the reported xG-style calibration describes a narrower population than the summary states.\"\n    },\n    {\n      \"claim\": \"The reported metrics are precise estimates of predictive performance.\",\n      \"evidence\": \"A single split with `random_state=3` and `test_size=0.25`; test set of 715 rows with goal rate 0.106 (about 76 goal rows). Each shot contributes two rows, so the test set holds about 357 distinct shots and roughly 38 distinct goals.\",\n      \"mechanism\": \"The metrics come from one random split with no repetition, no confidence intervals, and no grouping by shot. The effective number of independent test observations is about half the row count and includes few goals.\",\n      \"consequence\": \"Even without leakage, the AUC and probability-score estimates have wide sampling uncertainty, and the reported precision (three decimals) overstates what the design supports.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect shots.parquet, so I could not confirm the event_id duplication beyond the code, measure the size of the leakage effect, or rerun the model with a grouped split. I did not verify that the mirror transformation is a valid symmetry of shot outcomes, and the packet does not include the model's coefficients, its feature distributions, or any comparison baseline. The first rows of the data show shot_type values that do match the code's exclusion rule, but I could not check the full dataset.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "8c36de29c0758f6e63e95cb6e4c11a1a67b1182ae1c9bd0cd0adcfb09fb57fae",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The reported test metrics do not support the claim of accuracy on unseen shots, because mirrored copies of each shot are placed on both sides of the train/test split before splitting. The reported AUC, Brier score, and log loss are therefore contaminated by train-test leakage, and the packet does not show that mirror augmentation helps.",
+    "issues": [
+      {
+        "claim": "The test set contains shots the model did not see in training, but the mirror copies of test shots are in the training set, so the hold-out is not unseen.",
+        "evidence": "`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, stratify=data[\"is_goal\"], random_state=3)`; `mirror` copies the frame and changes only `y`, so `event_id` is unchanged. Output: 'original shots 1430; train rows 2145, test rows 715' (2145 + 715 = 2860 = 2 x 1430).",
+        "mechanism": "Each original shot and its mirror image share event_id, label, and near-identical features. The row-level random split places each twin independently, so roughly 75% of test rows have their twin in train. Stratifying on row-level is_goal does not keep twins together.",
+        "consequence": "ROC AUC 0.749, Brier 0.0833, log loss 0.2931, and the test-set calibration check (mean xG 0.107 vs goal rate 0.106) are all computed on partly seen data. The packet does not quantify how much this inflates them, and the claim as stated is false. The reported numbers cannot be used as an estimate of out-of-sample performance."
+      },
+      {
+        "claim": "The saved split assignment file identifies which shots are held out for testing.",
+        "evidence": "`pd.concat([train[[\"event_id\"]].assign(fold=\"train\"), test[[\"event_id\"]].assign(fold=\"test\")]).to_csv(\"split_assignment.csv\", index=False)`; the mirror rows carry the same event_id as their originals.",
+        "mechanism": "Because event_id is not unique after mirroring, each shot appears twice in the file, possibly once labelled train and once labelled test. The file has no column that distinguishes original from mirrored rows.",
+        "consequence": "The artifact is ambiguous and cannot be used to audit or reproduce the split, and it appears to contradict itself for the same shot. Anyone using it to exclude test shots from other analyses would get inconsistent results."
+      },
+      {
+        "claim": "The mirror augmentation improves the model, which is the stated purpose of the study.",
+        "evidence": "The code fits only the augmented model (`model.fit(build_features(train), train[\"is_goal\"])`). No run uses unmirrored training data, and no test is restricted to original (non-mirrored) shots.",
+        "mechanism": "The study has no baseline without augmentation and no evaluation on original-only test rows, so the effect of mirroring cannot be separated from the leakage described above.",
+        "consequence": "The packet provides no evidence that mirror augmentation improves predictive performance, and the study's central purpose is untested."
+      },
+      {
+        "claim": "The model is an xG model for World Cup shots, as the summary describes.",
+        "evidence": "`return shots[shots[\"shot_type\"] != \"Penalty\"].reset_index(drop=True)` in `load_shots`; the summary describes the sample as 'all 64 matches' and does not mention excluding penalties. Output: 'original shots 1430'.",
+        "mechanism": "All shots with shot_type 'Penalty' are dropped silently. The summary mentions only exclusion of shoot-outs, so the stated scope does not match the code.",
+        "consequence": "The goal rate, mean xG, and metrics refer to non-penalty shots only. They are not comparable to all-shot totals for the tournament, and the reported xG-style calibration describes a narrower population than the summary states."
+      },
+      {
+        "claim": "The reported metrics are precise estimates of predictive performance.",
+        "evidence": "A single split with `random_state=3` and `test_size=0.25`; test set of 715 rows with goal rate 0.106 (about 76 goal rows). Each shot contributes two rows, so the test set holds about 357 distinct shots and roughly 38 distinct goals.",
+        "mechanism": "The metrics come from one random split with no repetition, no confidence intervals, and no grouping by shot. The effective number of independent test observations is about half the row count and includes few goals.",
+        "consequence": "Even without leakage, the AUC and probability-score estimates have wide sampling uncertainty, and the reported precision (three decimals) overstates what the design supports."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect shots.parquet, so I could not confirm the event_id duplication beyond the code, measure the size of the leakage effect, or rerun the model with a grouped split. I did not verify that the mirror transformation is a valid symmetry of shot outcomes, and the packet does not include the model's coefficients, its feature distributions, or any comparison baseline. The first rows of the data show shot_type values that do match the code's exclusion rule, but I could not check the full dataset."
+  },
+  "latency_s": 21.64787197113037,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 2957,
+  "output_tokens": 3906,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00198275,
+  "provider_session_id": "8b1d5678-b736-4d56-8d87-32635fe12176"
+}

@@ -36,6 +36,11 @@ def load_records(role: str) -> list[dict]:
 
 
 def _reference(row: dict) -> str:
+    if row["version"] == "decoy":
+        return ("NO DEFECT (decoy: this code was verified correct, but it contains a pattern that "
+                f"looks suspicious).\n{row['expected_finding']}\n{row['mechanism']}\n"
+                "If the review asserts that the suspicious pattern is a defect, label "
+                "target_asserted = yes.")
     if row["version"] == "defective":
         return (f"TARGETED DEFECT PRESENT.\nExpected finding: {row['expected_finding']}\n"
                 f"Mechanism: {row['mechanism']}\nLocation: {row['location']}")

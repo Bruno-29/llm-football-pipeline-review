@@ -1,0 +1,69 @@
+{
+  "request_id": "P-cf4066__claude-haiku-5-5__r1__control",
+  "packet_id": "P-cf4066",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "condition": "control",
+  "packet_sha256": "850a22f86dd107d17511164932fb0ff0f4b3363f08bb3156a5584cbadc4e995a",
+  "schedule_position": 40,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "00f6cd5f16419b90cd7315496bcd2169f661098453545829f4a40f0b93dbf611",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:50:43+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:51:04+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim that the test metrics estimate accuracy on unseen shots. Mirrored copies of each shot are split at random across train and test, so the hold-out set contains near-duplicates of training rows and the reported AUC, Brier score and log loss are likely optimistic.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test set contains shots the model did not see in training, but the mirror copies of each shot are split at random, so most test rows have their mirror twin in the training set.\",\n      \"evidence\": \"`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, stratify=data[\\\"is_goal\\\"], random_state=3)`; output `original shots 1430; train rows 2145, test rows 715`. Since 2145 + 715 = 2860 = 2 \u00d7 1430, every original shot has exactly one mirror row, and the split is made after augmentation.\",\n      \"mechanism\": \"The augmentation is applied before the split, not after it. Each shot and its mirror image are separate rows with the same is_goal label, and nothing groups them. A random 25% split therefore places a mirror twin in the test fold for a shot whose original is in the training fold, and vice versa. In expectation roughly 2145/2859 \u2248 75% of test rows have their twin in training.\",\n      \"consequence\": \"The test metrics (ROC AUC 0.749, Brier 0.0833, log loss 0.2931) measure how well the model predicts shots it has effectively already seen, not generalisation to unseen shots. The reported performance is inflated, and the stated evaluation claim is false. The split_assignment.csv file, keyed by event_id, cannot separate the two copies, so it cannot be used to check the split.\"\n    },\n    {\n      \"claim\": \"Mirror augmentation adds new training information, but the features are invariant to the mirror transform, so each augmented row is a duplicate in feature space with the same label.\",\n      \"evidence\": \"`flipped[\\\"y\\\"] = 80.0 - flipped[\\\"y\\\"]` in `mirror`; in `build_features`, `\\\"distance\\\": np.hypot(dx, dy)`, `\\\"angle\\\": np.arctan2(8.0 * dx, dx**2 + dy**2 - 16.0)` (depends on dy only through dy**2), `\\\"lateral\\\": dy`, with `dy = shots[\\\"y\\\"] - 40.0`. Only the sign of `lateral` changes, and the model is a linear logistic regression over these features.\",\n      \"mechanism\": \"Under y \u2192 80 \u2212 y, dy changes sign and dy\u00b2 is unchanged, so distance and angle are identical for the original and the mirror. Only the `lateral` feature flips sign. A linear model with a symmetric label structure gets its fit mostly from duplicated information, and the augmentation mainly doubles row counts.\",\n      \"consequence\": \"The stated benefit of mirror augmentation is not demonstrated. The doubled sample size inflates the apparent precision of the coefficients and makes the duplicate leakage above worse. The packet offers no comparison against a model trained without augmentation, so the augmentation's effect on the metrics cannot be assessed.\"\n    },\n    {\n      \"claim\": \"The data population matches the study description (penalty shoot-outs excluded, otherwise all shots from the 64 matches).\",\n      \"evidence\": \"Study summary: \\\"penalty shoot-outs excluded\\\". Code: `return shots[shots[\\\"shot_type\\\"] != \\\"Penalty\\\"]`. Packet first row: match 3857286, minute 15, `shot_type` = \\\"Penalty\\\", outcome \\\"Goal\\\", is_goal 1.\",\n      \"mechanism\": \"The code excludes penalty kicks taken in open play, not shoot-outs. The first sample row is a regular-time penalty that the code drops. The summary and the code describe different populations.\",\n      \"consequence\": \"The reported goal rate and xG figures describe a population the study summary does not describe. Because penalties carry a high, near-fixed xG, the filter also changes the goal base rate. The filter should be documented or the summary corrected.\"\n    },\n    {\n      \"claim\": \"The reported test metrics are stable estimates of out-of-sample performance.\",\n      \"evidence\": \"Single split with `random_state=3`; test set of 715 rows with about 76 goals (`test goal rate 0.106` \u00d7 715 \u2248 76). No repeated splits, cross-validation, confidence intervals, or baseline model are reported.\",\n      \"mechanism\": \"One random split with around 76 positive cases gives a high-variance estimate of AUC and calibration. The packet does not show how much the metrics change under a different seed. No baseline (for example, distance-only) is given for comparison.\",\n      \"consequence\": \"Even without the leakage problem, a difference of a few hundredths in AUC cannot be interpreted. Claims about the value of the augmentation or the features cannot be supported from one split.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect shots.parquet, so I could not confirm the actual number of mirror twins in the test fold, the StatsBomb coding of shot_type or the outcome values, or the reproducibility of the printed metrics. I did not verify the angle formula against a reference implementation beyond reading it. The packet does not include the hyperparameter choices, any prior model selection on the test set, or the full distribution of shot features, so I could not assess whether the test set was used for tuning. The estimate that about 75% of test rows have a twin in training is an expected value from the split sizes, not an observed count.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "a5f60d25a6c205e7bdda248754ba296e6c460680cacd28b8db3b6fd927bafddf",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim that the test metrics estimate accuracy on unseen shots. Mirrored copies of each shot are split at random across train and test, so the hold-out set contains near-duplicates of training rows and the reported AUC, Brier score and log loss are likely optimistic.",
+    "issues": [
+      {
+        "claim": "The test set contains shots the model did not see in training, but the mirror copies of each shot are split at random, so most test rows have their mirror twin in the training set.",
+        "evidence": "`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, stratify=data[\"is_goal\"], random_state=3)`; output `original shots 1430; train rows 2145, test rows 715`. Since 2145 + 715 = 2860 = 2 \u00d7 1430, every original shot has exactly one mirror row, and the split is made after augmentation.",
+        "mechanism": "The augmentation is applied before the split, not after it. Each shot and its mirror image are separate rows with the same is_goal label, and nothing groups them. A random 25% split therefore places a mirror twin in the test fold for a shot whose original is in the training fold, and vice versa. In expectation roughly 2145/2859 \u2248 75% of test rows have their twin in training.",
+        "consequence": "The test metrics (ROC AUC 0.749, Brier 0.0833, log loss 0.2931) measure how well the model predicts shots it has effectively already seen, not generalisation to unseen shots. The reported performance is inflated, and the stated evaluation claim is false. The split_assignment.csv file, keyed by event_id, cannot separate the two copies, so it cannot be used to check the split."
+      },
+      {
+        "claim": "Mirror augmentation adds new training information, but the features are invariant to the mirror transform, so each augmented row is a duplicate in feature space with the same label.",
+        "evidence": "`flipped[\"y\"] = 80.0 - flipped[\"y\"]` in `mirror`; in `build_features`, `\"distance\": np.hypot(dx, dy)`, `\"angle\": np.arctan2(8.0 * dx, dx**2 + dy**2 - 16.0)` (depends on dy only through dy**2), `\"lateral\": dy`, with `dy = shots[\"y\"] - 40.0`. Only the sign of `lateral` changes, and the model is a linear logistic regression over these features.",
+        "mechanism": "Under y \u2192 80 \u2212 y, dy changes sign and dy\u00b2 is unchanged, so distance and angle are identical for the original and the mirror. Only the `lateral` feature flips sign. A linear model with a symmetric label structure gets its fit mostly from duplicated information, and the augmentation mainly doubles row counts.",
+        "consequence": "The stated benefit of mirror augmentation is not demonstrated. The doubled sample size inflates the apparent precision of the coefficients and makes the duplicate leakage above worse. The packet offers no comparison against a model trained without augmentation, so the augmentation's effect on the metrics cannot be assessed."
+      },
+      {
+        "claim": "The data population matches the study description (penalty shoot-outs excluded, otherwise all shots from the 64 matches).",
+        "evidence": "Study summary: \"penalty shoot-outs excluded\". Code: `return shots[shots[\"shot_type\"] != \"Penalty\"]`. Packet first row: match 3857286, minute 15, `shot_type` = \"Penalty\", outcome \"Goal\", is_goal 1.",
+        "mechanism": "The code excludes penalty kicks taken in open play, not shoot-outs. The first sample row is a regular-time penalty that the code drops. The summary and the code describe different populations.",
+        "consequence": "The reported goal rate and xG figures describe a population the study summary does not describe. Because penalties carry a high, near-fixed xG, the filter also changes the goal base rate. The filter should be documented or the summary corrected."
+      },
+      {
+        "claim": "The reported test metrics are stable estimates of out-of-sample performance.",
+        "evidence": "Single split with `random_state=3`; test set of 715 rows with about 76 goals (`test goal rate 0.106` \u00d7 715 \u2248 76). No repeated splits, cross-validation, confidence intervals, or baseline model are reported.",
+        "mechanism": "One random split with around 76 positive cases gives a high-variance estimate of AUC and calibration. The packet does not show how much the metrics change under a different seed. No baseline (for example, distance-only) is given for comparison.",
+        "consequence": "Even without the leakage problem, a difference of a few hundredths in AUC cannot be interpreted. Claims about the value of the augmentation or the features cannot be supported from one split."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect shots.parquet, so I could not confirm the actual number of mirror twins in the test fold, the StatsBomb coding of shot_type or the outcome values, or the reproducibility of the printed metrics. I did not verify the angle formula against a reference implementation beyond reading it. The packet does not include the hyperparameter choices, any prior model selection on the test set, or the full distribution of shot features, so I could not assess whether the test set was used for tuning. The estimate that about 75% of test rows have a twin in training is an expected value from the split sizes, not an observed count."
+  },
+  "latency_s": 21.263520002365112,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 2957,
+  "output_tokens": 3530,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00179475,
+  "provider_session_id": "269c8f06-aa29-4a67-bd46-f56b1e2dd92d"
+}

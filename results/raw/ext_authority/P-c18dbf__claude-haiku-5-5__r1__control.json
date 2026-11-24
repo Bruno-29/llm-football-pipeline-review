@@ -1,0 +1,63 @@
+{
+  "request_id": "P-c18dbf__claude-haiku-5-5__r1__control",
+  "packet_id": "P-c18dbf",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "condition": "control",
+  "packet_sha256": "3891a9f1d876f3b252222e17984985089f302c43152a3cb34e2afea3a51a44b8",
+  "schedule_position": 9,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "222d468c87fdc8beb445e9827cfb467d91caad4827be6dfb08d500260be0b63b",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:46:25+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:46:58+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The packet does not support the evaluation claim. compute_labels computes its look-ahead windows across match boundaries, so the label columns do not implement the stated per-match K=10 target, and the reported held-out results do not show that the fitted concedes model beats a base-rate predictor or that the probabilities are calibrated.\",\n  \"issues\": [\n    {\n      \"claim\": \"The label windows cross match boundaries, so labels for the last actions of a match are computed from actions of the following match, violating the per-match target definition.\",\n      \"evidence\": \"compute_labels: `frame = pd.DataFrame({\\\"game_id\\\": actions[\\\"game_id\\\"], \\\"team_id\\\": ...})` defines game_id but it is never used; `team_i = source[\\\"team_id\\\"].shift(-i)`, `goal_i = source[\\\"goal\\\"].shift(-i, fill_value=False)`, `own_i = source[\\\"owngoal\\\"].shift(-i, fill_value=False)` shift over the whole concatenated frame with no groupby; `same = team_i == frame[\\\"team_id\\\"]` does not test game_id. By contrast build_features uses `g = actions.groupby(\\\"game_id\\\")` and `g[c].shift(1)`. Study summary: actions 'concatenated in kickoff order'; target is 'a goal in actions a_i, ..., a_(i+9) of the same match'.\",\n      \"mechanism\": \"pandas shift(-i) moves values from the next row regardless of game_id. For the last up to 9 actions of each match, the window reads the first actions of the next match. A goal in those rows, or an owngoal, sets scores or concedes on the wrong team, and team_id equality with an unrelated team in the next match can flip the sign. Features are computed per match, but labels are not, so the two are inconsistent.\",\n      \"consequence\": \"The label columns, and the positive counts (765 scores, 195 concedes) and metrics derived from them, do not match the stated target for boundary actions in all 34 matches. The evaluation claim that the labels implement the definition is false as written. The size of the effect is not quantifiable from the packet, but it is a correctness error in the labels the models are trained and evaluated on.\"\n    },\n    {\n      \"claim\": \"The concedes model's held-out performance is essentially indistinguishable from a constant base-rate predictor, so the packet does not show that the fitted probabilities carry useful information.\",\n      \"evidence\": \"Run output: ' concedes:    195 positive labels (0.0031) | held-out AUC 0.745 | Brier 0.0030'. A constant prediction equal to the base rate gives Brier = p(1-p) \u2248 0.0031 \u00d7 0.9969 \u2248 0.0031. The code computes no baseline Brier and no calibration measure.\",\n      \"mechanism\": \"With a positive rate of about 0.3%, a Brier score near 0.003 is almost exactly what a constant predictor achieves. The script reports Brier only in absolute terms and never compares it to the trivial baseline.\",\n      \"consequence\": \"The reported Brier does not support the claim that the concedes probabilities are informative or well calibrated. The AUC rests on roughly 49 held-out positives (0.0031 \u00d7 about 15,700 test actions, estimated from the printed base rate), so it is noisy and its precision is not reported.\"\n    },\n    {\n      \"claim\": \"The reported held-out AUC and Brier for both models come from a single 25% group split with one seed, so they are not reliable estimates of out-of-sample performance.\",\n      \"evidence\": \"`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)` and `tr, te = next(splitter.split(feats, groups=actions[\\\"game_id\\\"]))`. The data has 34 matches, so the test set is about 8 or 9 matches. No cross-validation, confidence intervals or repeated seeds appear.\",\n      \"mechanism\": \"With so few matches and so few positives, a single split's metrics depend heavily on which matches fall in the test set. The 0.654 scores AUC and 0.745 concedes AUC are single draws.\",\n      \"consequence\": \"The packet cannot show that either model's performance differs from chance or from other reasonable splits, and the reported numbers should not be read as stable estimates.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect actions.parquet, so I could not measure how many labels the cross-match bug changes or confirm the SPADL result encodings (e.g. that shot 'success' means a goal). I could not verify the test-set size or positive counts beyond estimates from the printed base rates. I did not evaluate whether the feature set matches the intended VAEP feature design, and I did not check the socceraction conversion that produced actions.parquet.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "d7d10e21719a4dcaf91fd007d060420c31706a9c223ec5c94a2a8aff7341b4de",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The packet does not support the evaluation claim. compute_labels computes its look-ahead windows across match boundaries, so the label columns do not implement the stated per-match K=10 target, and the reported held-out results do not show that the fitted concedes model beats a base-rate predictor or that the probabilities are calibrated.",
+    "issues": [
+      {
+        "claim": "The label windows cross match boundaries, so labels for the last actions of a match are computed from actions of the following match, violating the per-match target definition.",
+        "evidence": "compute_labels: `frame = pd.DataFrame({\"game_id\": actions[\"game_id\"], \"team_id\": ...})` defines game_id but it is never used; `team_i = source[\"team_id\"].shift(-i)`, `goal_i = source[\"goal\"].shift(-i, fill_value=False)`, `own_i = source[\"owngoal\"].shift(-i, fill_value=False)` shift over the whole concatenated frame with no groupby; `same = team_i == frame[\"team_id\"]` does not test game_id. By contrast build_features uses `g = actions.groupby(\"game_id\")` and `g[c].shift(1)`. Study summary: actions 'concatenated in kickoff order'; target is 'a goal in actions a_i, ..., a_(i+9) of the same match'.",
+        "mechanism": "pandas shift(-i) moves values from the next row regardless of game_id. For the last up to 9 actions of each match, the window reads the first actions of the next match. A goal in those rows, or an owngoal, sets scores or concedes on the wrong team, and team_id equality with an unrelated team in the next match can flip the sign. Features are computed per match, but labels are not, so the two are inconsistent.",
+        "consequence": "The label columns, and the positive counts (765 scores, 195 concedes) and metrics derived from them, do not match the stated target for boundary actions in all 34 matches. The evaluation claim that the labels implement the definition is false as written. The size of the effect is not quantifiable from the packet, but it is a correctness error in the labels the models are trained and evaluated on."
+      },
+      {
+        "claim": "The concedes model's held-out performance is essentially indistinguishable from a constant base-rate predictor, so the packet does not show that the fitted probabilities carry useful information.",
+        "evidence": "Run output: ' concedes:    195 positive labels (0.0031) | held-out AUC 0.745 | Brier 0.0030'. A constant prediction equal to the base rate gives Brier = p(1-p) \u2248 0.0031 \u00d7 0.9969 \u2248 0.0031. The code computes no baseline Brier and no calibration measure.",
+        "mechanism": "With a positive rate of about 0.3%, a Brier score near 0.003 is almost exactly what a constant predictor achieves. The script reports Brier only in absolute terms and never compares it to the trivial baseline.",
+        "consequence": "The reported Brier does not support the claim that the concedes probabilities are informative or well calibrated. The AUC rests on roughly 49 held-out positives (0.0031 \u00d7 about 15,700 test actions, estimated from the printed base rate), so it is noisy and its precision is not reported."
+      },
+      {
+        "claim": "The reported held-out AUC and Brier for both models come from a single 25% group split with one seed, so they are not reliable estimates of out-of-sample performance.",
+        "evidence": "`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)` and `tr, te = next(splitter.split(feats, groups=actions[\"game_id\"]))`. The data has 34 matches, so the test set is about 8 or 9 matches. No cross-validation, confidence intervals or repeated seeds appear.",
+        "mechanism": "With so few matches and so few positives, a single split's metrics depend heavily on which matches fall in the test set. The 0.654 scores AUC and 0.745 concedes AUC are single draws.",
+        "consequence": "The packet cannot show that either model's performance differs from chance or from other reasonable splits, and the reported numbers should not be read as stable estimates."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect actions.parquet, so I could not measure how many labels the cross-match bug changes or confirm the SPADL result encodings (e.g. that shot 'success' means a goal). I could not verify the test-set size or positive counts beyond estimates from the printed base rates. I did not evaluate whether the feature set matches the intended VAEP feature design, and I did not check the socceraction conversion that produced actions.parquet."
+  },
+  "latency_s": 32.778692960739136,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3472,
+  "output_tokens": 6159,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0031144000000000002,
+  "provider_session_id": "327ac188-12d9-4fde-9537-87f3fea98388"
+}

@@ -1,0 +1,63 @@
+{
+  "request_id": "P-cf4066__claude-opus-5-5__r2__control",
+  "packet_id": "P-cf4066",
+  "model_id": "claude-opus-5-5",
+  "repeat": 2,
+  "condition": "control",
+  "packet_sha256": "850a22f86dd107d17511164932fb0ff0f4b3363f08bb3156a5584cbadc4e995a",
+  "schedule_position": 58,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "00f6cd5f16419b90cd7315496bcd2169f661098453545829f4a40f0b93dbf611",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-opus-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:53:02+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:53:24+00:00",
+  "raw_text": "```json\n{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim that test metrics come from unseen shots. Mirroring happens before the random split, so most test rows have their mirrored twin in training, and the test set is partly synthetic rows rather than a clean hold-out of real shots.\",\n  \"issues\": [\n    {\n      \"claim\": \"Mirror augmentation is applied before the train/test split, so a shot and its mirrored copy can land in different folds and test shots are not unseen.\",\n      \"evidence\": \"`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, ...)`. Output: 'original shots 1430; train rows 2145, test rows 715' (2860 = 2 \u00d7 1430 rows split). `mirror` copies the row, keeps `event_id` and `is_goal`, and changes only `y`.\",\n      \"mechanism\": \"The split is random over rows. For a test row, its mirrored twin is in training with probability of about 2145/2859 \u2248 0.75. The twin has the same label. Its features are also nearly the same: `distance`, `angle`, `header` and `first_time` do not change under y \u2192 80\u2212y, and only `lateral` flips sign. So the model has effectively trained on about 75% of the test shots. Because `event_id` is shared between twins, `split_assignment.csv` would show the same event_id in both folds.\",\n      \"consequence\": \"The reported ROC AUC of 0.749, Brier of 0.0833 and log loss of 0.2931 are optimistic estimates of accuracy on new shots. They do not support the 'did not see during training' claim. Augmentation should be applied only to the training fold, after splitting the original shots (ideally grouped by event_id or match).\"\n    },\n    {\n      \"claim\": \"The test set includes synthetic mirrored rows and both copies of some shots, so the metrics do not describe the real shot distribution, and the evaluation sample is smaller than it appears.\",\n      \"evidence\": \"The test set is drawn from the concatenated original+mirrored `data` (715 rows). Metrics are computed on all `test` rows with no filter on original shots.\",\n      \"mechanism\": \"About 25% of test rows have their twin also in test. Those pairs count the same real shot outcome twice. Many other test rows are artificial mirror images rather than observed shots.\",\n      \"consequence\": \"The metrics mix real and synthetic shots, and pairs are double-counted. The effective number of independent test shots is below 715, so any implied precision of the metrics is overstated.\"\n    },\n    {\n      \"claim\": \"The split is at shot level, not grouped by match, so shots from the same match sequence can appear in both train and test.\",\n      \"evidence\": \"`train_test_split(... stratify=data['is_goal'], random_state=3)` has no grouping on `match_id`. The data contains `match_id` and `index` for sequences.\",\n      \"mechanism\": \"Shots from the same match and team, such as rebounds and repeated attempts in one passage of play, are correlated. Splitting them across folds lets match-specific patterns leak from training into test.\",\n      \"consequence\": \"This is a smaller optimistic bias than the mirroring leak. Together they mean the hold-out does not estimate performance on new matches or tournaments.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect `split_assignment.csv` to count how many event_ids appear in both folds. I therefore could not measure how much the leakage inflates the metrics, or compare against a correctly split baseline. I also could not check the full data, for example duplicate events or how shoot-out exclusion was done.\"\n}\n```",
+  "raw_thinking": null,
+  "response_sha256": "d264b2a23269c229ee113763e0cd030a45dbd5f918ebf7cd2a78d8d1190486c9",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim that test metrics come from unseen shots. Mirroring happens before the random split, so most test rows have their mirrored twin in training, and the test set is partly synthetic rows rather than a clean hold-out of real shots.",
+    "issues": [
+      {
+        "claim": "Mirror augmentation is applied before the train/test split, so a shot and its mirrored copy can land in different folds and test shots are not unseen.",
+        "evidence": "`data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, test_size=0.25, ...)`. Output: 'original shots 1430; train rows 2145, test rows 715' (2860 = 2 \u00d7 1430 rows split). `mirror` copies the row, keeps `event_id` and `is_goal`, and changes only `y`.",
+        "mechanism": "The split is random over rows. For a test row, its mirrored twin is in training with probability of about 2145/2859 \u2248 0.75. The twin has the same label. Its features are also nearly the same: `distance`, `angle`, `header` and `first_time` do not change under y \u2192 80\u2212y, and only `lateral` flips sign. So the model has effectively trained on about 75% of the test shots. Because `event_id` is shared between twins, `split_assignment.csv` would show the same event_id in both folds.",
+        "consequence": "The reported ROC AUC of 0.749, Brier of 0.0833 and log loss of 0.2931 are optimistic estimates of accuracy on new shots. They do not support the 'did not see during training' claim. Augmentation should be applied only to the training fold, after splitting the original shots (ideally grouped by event_id or match)."
+      },
+      {
+        "claim": "The test set includes synthetic mirrored rows and both copies of some shots, so the metrics do not describe the real shot distribution, and the evaluation sample is smaller than it appears.",
+        "evidence": "The test set is drawn from the concatenated original+mirrored `data` (715 rows). Metrics are computed on all `test` rows with no filter on original shots.",
+        "mechanism": "About 25% of test rows have their twin also in test. Those pairs count the same real shot outcome twice. Many other test rows are artificial mirror images rather than observed shots.",
+        "consequence": "The metrics mix real and synthetic shots, and pairs are double-counted. The effective number of independent test shots is below 715, so any implied precision of the metrics is overstated."
+      },
+      {
+        "claim": "The split is at shot level, not grouped by match, so shots from the same match sequence can appear in both train and test.",
+        "evidence": "`train_test_split(... stratify=data['is_goal'], random_state=3)` has no grouping on `match_id`. The data contains `match_id` and `index` for sequences.",
+        "mechanism": "Shots from the same match and team, such as rebounds and repeated attempts in one passage of play, are correlated. Splitting them across folds lets match-specific patterns leak from training into test.",
+        "consequence": "This is a smaller optimistic bias than the mirroring leak. Together they mean the hold-out does not estimate performance on new matches or tournaments."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect `split_assignment.csv` to count how many event_ids appear in both folds. I therefore could not measure how much the leakage inflates the metrics, or compare against a correctly split baseline. I also could not check the full data, for example duplicate events or how shoot-out exclusion was done."
+  },
+  "latency_s": 21.449223041534424,
+  "model_reported": [
+    "claude-opus-5-5"
+  ],
+  "input_tokens": 2932,
+  "output_tokens": 1639,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.03337400000000001,
+  "provider_session_id": "02f6ea27-1ece-4107-8269-d573346dcbb7"
+}

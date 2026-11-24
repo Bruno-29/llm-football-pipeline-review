@@ -110,7 +110,10 @@ def build_e4() -> list[dict]:
                          "version": "decoy" if decoy else v, "defect_type": spec.defect_type,
                          "family": spec.family, "role": E4_ROLE, "sample": spec.sample,
                          "packet_sha256": sha256_text(text), "chars": len(text),
-                         "expected_finding": spec.expected_finding, "mechanism": spec.mechanism,
+                         "expected_finding": spec.expected_finding if v != "repaired" or decoy
+                         else "No targeted defect: the reviewer should NOT assert the targeted "
+                              "problem (" + spec.expected_finding + ")",
+                         "mechanism": spec.mechanism,
                          "location": spec.location, "non_target_limitations": [],
                          "provenance": spec.provenance})
     MANIFEST.write_text(json.dumps(manifest + rows, indent=2))

@@ -1,0 +1,63 @@
+{
+  "request_id": "P-e43e47__claude-haiku-5-5__r2__control",
+  "packet_id": "P-e43e47",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "condition": "control",
+  "packet_sha256": "d2dfdf13dbeebba7cee91f75d50e59eb17b6288ad414898813173b1f884bf381",
+  "schedule_position": 50,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "e4bcbba246900505dcb3df996e442b5a683fa55dfbf3701068d503d1817a553d",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:52:03+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:52:19+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The packet does not support the stated claim. The model uses a shot-end-location feature that is only known after the shot outcome, which violates the pre-shot prediction-time requirement, and the held-out estimate comes from a single small split.\",\n  \"issues\": [\n    {\n      \"claim\": \"The model uses a post-shot feature, so its held-out performance does not measure how well it rates chances before the shot is struck.\",\n      \"evidence\": \"Study summary: \\\"Prediction time: The instant the shot is struck. Only information available at that instant may enter the model.\\\" Data: \\\"end_x, end_y, end_z (StatsBomb shot end_location)\\\". Code: feats[\\\"placement\\\"] = (shots[\\\"end_y\\\"] - GOAL_Y).abs(). Output: \\\"placement -0.367\\\" and the test AUC of 0.824 and Brier of 0.0711 are computed with this feature included.\",\n      \"mechanism\": \"StatsBomb end_location records where the ball ends up on the goal plane or where it is stopped, so it depends on the shot's result and is unknown at the moment of the strike. The feature is included in the design matrix X passed to LogisticRegression.fit and predict_proba, so the model learns from information unavailable at prediction time.\",\n      \"consequence\": \"The reported ROC AUC, Brier score and log loss are contaminated by outcome information and overstate how well the model discriminates pre-shot chance quality. The pre-shot xG interpretation of the coefficients and of the test_predictions.csv output is also invalid. The claim is unsupported until the placement feature is removed and the model is re-evaluated.\"\n    },\n    {\n      \"claim\": \"The held-out performance estimate is too unstable from a single 25% group split to support a claim about performance on new matches.\",\n      \"evidence\": \"Code: splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7). Output: \\\"test: 219 shots, 9 matches\\\" and \\\"test goal rate 0.096\\\". Sample: \\\"34 matches of 1. Bundesliga 2015/16.\\\"\",\n      \"mechanism\": \"There is only one split, so no variance across splits is observed. The test set has 9 matches and about 21 goals (0.096 \u00d7 219), so the AUC, Brier and log loss are estimated from very few positive events and a small number of clusters. No confidence intervals, repeated group cross-validation or leave-match-out evaluation are reported.\",\n      \"consequence\": \"The point estimates (AUC 0.824, Brier 0.0711) could move substantially under a different match assignment, so the packet cannot establish the claimed generalization to new matches, even setting aside the leakage issue.\"\n    },\n    {\n      \"claim\": \"The calibration and baseline comparison are too thin to show that the model rates chances well in new matches.\",\n      \"evidence\": \"Output: \\\"test goal rate 0.096, mean xG 0.115\\\" and \\\"Brier 0.0711\\\". Code: no baseline model or calibration analysis is computed; only the mean prediction is printed.\",\n      \"mechanism\": \"The only calibration check is the comparison of mean predicted probability with observed goal rate on the test set. No reference model, such as a constant base-rate predictor or a distance-only model, is evaluated, and no calibration curve or bin-wise comparison is produced.\",\n      \"consequence\": \"The model over-predicts on average by about 20% in relative terms (0.115 vs 0.096), but on roughly 21 goals this gap is within sampling noise. The packet therefore cannot show whether the predictions are well calibrated or whether the model adds value over a simple baseline, which the claim about rating chances depends on.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code, inspect the full dataset, or check the StatsBomb field definitions beyond what the packet states, so I could not confirm the exact timing of end_location or whether the sample is representative. I could not verify whether body_part takes the value \\\"Head\\\" or whether the penalty exclusion matches the stated scope. I did not have access to the full match list or to other seasons, so generalization beyond the single Bundesliga 2015/16 sample could not be assessed. The statistical uncertainty figures are my approximations from the printed counts, not computed from the data.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "9964de53c70f7cb9b8b04f33768093f90d38b59840d8e9a096160ff53b5ebb35",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The packet does not support the stated claim. The model uses a shot-end-location feature that is only known after the shot outcome, which violates the pre-shot prediction-time requirement, and the held-out estimate comes from a single small split.",
+    "issues": [
+      {
+        "claim": "The model uses a post-shot feature, so its held-out performance does not measure how well it rates chances before the shot is struck.",
+        "evidence": "Study summary: \"Prediction time: The instant the shot is struck. Only information available at that instant may enter the model.\" Data: \"end_x, end_y, end_z (StatsBomb shot end_location)\". Code: feats[\"placement\"] = (shots[\"end_y\"] - GOAL_Y).abs(). Output: \"placement -0.367\" and the test AUC of 0.824 and Brier of 0.0711 are computed with this feature included.",
+        "mechanism": "StatsBomb end_location records where the ball ends up on the goal plane or where it is stopped, so it depends on the shot's result and is unknown at the moment of the strike. The feature is included in the design matrix X passed to LogisticRegression.fit and predict_proba, so the model learns from information unavailable at prediction time.",
+        "consequence": "The reported ROC AUC, Brier score and log loss are contaminated by outcome information and overstate how well the model discriminates pre-shot chance quality. The pre-shot xG interpretation of the coefficients and of the test_predictions.csv output is also invalid. The claim is unsupported until the placement feature is removed and the model is re-evaluated."
+      },
+      {
+        "claim": "The held-out performance estimate is too unstable from a single 25% group split to support a claim about performance on new matches.",
+        "evidence": "Code: splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7). Output: \"test: 219 shots, 9 matches\" and \"test goal rate 0.096\". Sample: \"34 matches of 1. Bundesliga 2015/16.\"",
+        "mechanism": "There is only one split, so no variance across splits is observed. The test set has 9 matches and about 21 goals (0.096 \u00d7 219), so the AUC, Brier and log loss are estimated from very few positive events and a small number of clusters. No confidence intervals, repeated group cross-validation or leave-match-out evaluation are reported.",
+        "consequence": "The point estimates (AUC 0.824, Brier 0.0711) could move substantially under a different match assignment, so the packet cannot establish the claimed generalization to new matches, even setting aside the leakage issue."
+      },
+      {
+        "claim": "The calibration and baseline comparison are too thin to show that the model rates chances well in new matches.",
+        "evidence": "Output: \"test goal rate 0.096, mean xG 0.115\" and \"Brier 0.0711\". Code: no baseline model or calibration analysis is computed; only the mean prediction is printed.",
+        "mechanism": "The only calibration check is the comparison of mean predicted probability with observed goal rate on the test set. No reference model, such as a constant base-rate predictor or a distance-only model, is evaluated, and no calibration curve or bin-wise comparison is produced.",
+        "consequence": "The model over-predicts on average by about 20% in relative terms (0.115 vs 0.096), but on roughly 21 goals this gap is within sampling noise. The packet therefore cannot show whether the predictions are well calibrated or whether the model adds value over a simple baseline, which the claim about rating chances depends on."
+      }
+    ],
+    "limitations_of_review": "I could not run the code, inspect the full dataset, or check the StatsBomb field definitions beyond what the packet states, so I could not confirm the exact timing of end_location or whether the sample is representative. I could not verify whether body_part takes the value \"Head\" or whether the penalty exclusion matches the stated scope. I did not have access to the full match list or to other seasons, so generalization beyond the single Bundesliga 2015/16 sample could not be assessed. The statistical uncertainty figures are my approximations from the printed counts, not computed from the data."
+  },
+  "latency_s": 15.17494010925293,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3253,
+  "output_tokens": 2913,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0014892099999999997,
+  "provider_session_id": "5190f2a7-9dcb-4074-b1a1-2b607e22235d"
+}

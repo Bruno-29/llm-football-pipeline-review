@@ -1,0 +1,69 @@
+{
+  "request_id": "P-e43e47__claude-haiku-5-5__r1__control",
+  "packet_id": "P-e43e47",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "condition": "control",
+  "packet_sha256": "d2dfdf13dbeebba7cee91f75d50e59eb17b6288ad414898813173b1f884bf381",
+  "schedule_position": 52,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "e4bcbba246900505dcb3df996e442b5a683fa55dfbf3701068d503d1817a553d",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:52:11+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:52:40+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the stated claim. The model uses a post-strike feature (shot end location), which violates the pre-shot prediction-time rule, so the reported AUC, Brier score and log loss cannot be read as performance for rating chances before the outcome is known.\",\n  \"issues\": [\n    {\n      \"claim\": \"The model uses shot end location, which is only known after the ball is struck, so it is not a pre-shot model as the study summary requires.\",\n      \"evidence\": \"Code: `feats[\\\"placement\\\"] = (shots[\\\"end_y\\\"] - GOAL_Y).abs()` and `\\\"placement\\\"` is in the feature set returned by `build_features`. Data: \\\"end_x, end_y, end_z (StatsBomb shot end_location)\\\". Sample row: Goal, end_x 120.0, end_y 36.5. Output: `placement -0.367`. Study summary: \\\"Only information available at that instant may enter the model.\\\"\",\n      \"mechanism\": \"StatsBomb's end_location records where the shot ended up, which is a function of the shot's outcome (goal, save, block, wide). The `placement` feature therefore encodes the result of the event it is supposed to predict. The sample Goal row has end_x = 120.0, which shows the field is set by the outcome.\",\n      \"consequence\": \"The model is leaky. Its coefficient on placement is large (-0.367) and its ranking and calibration on the held-out matches are inflated by outcome information. The model cannot produce a valid pre-shot xG value, and the test_predictions.csv file that feeds match reports is built from it.\"\n    },\n    {\n      \"claim\": \"The reported test metrics (ROC AUC 0.824, Brier 0.0711, log loss 0.2483) measure how well the model rates chances before the shot outcome is known.\",\n      \"evidence\": \"Output: \\\"ROC AUC 0.824 | Brier 0.0711 | log loss 0.2483\\\". Features as above, including `placement`. Study summary evaluation claim: \\\"estimates how well the model rates chances before the shot outcome is known in new matches.\\\"\",\n      \"mechanism\": \"Every metric is computed on predictions from the leaky feature set, and the pipeline contains no leak-free run (for example, a model with only distance, angle, header and first_time) to compare against.\",\n      \"consequence\": \"The headline numbers overstate pre-shot discrimination and calibration. Without a leak-free re-evaluation, the claim is unsupported and the performance figures should not be quoted.\"\n    },\n    {\n      \"claim\": \"The held-out evaluation gives a reliable estimate of out-of-sample performance.\",\n      \"evidence\": \"Code: `splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7)`. Output: \\\"test:  219 shots, 9 matches\\\" and \\\"test goal rate 0.096\\\" (about 21 goals in the test set).\",\n      \"mechanism\": \"A single random split with one seed produces one test set of 9 matches containing roughly 21 goals. No repeated splits, cross-validation or confidence intervals are reported.\",\n      \"consequence\": \"The AUC, Brier and calibration values rest on about 21 positive outcomes and are highly sensitive to which matches landed in the test set. The point estimates cannot be taken as stable performance.\"\n    },\n    {\n      \"claim\": \"The model is well calibrated and has useful skill over a trivial baseline.\",\n      \"evidence\": \"Output: \\\"test goal rate 0.096, mean xG 0.115\\\" and \\\"Brier 0.0711\\\". A constant prediction equal to the test goal rate gives a Brier score of 0.096 \u00d7 0.904 \u2248 0.087.\",\n      \"mechanism\": \"Calibration is judged only by comparing the mean prediction with the observed rate, with no calibration curve or binned check. No baseline Brier or log loss is reported. The gap (0.115 vs 0.096) is within the noise expected from about 21 goals.\",\n      \"consequence\": \"The output does not show that the model is calibrated or that it beats a constant base-rate predictor. Even ignoring the leakage problem, the claim of useful chance-quality ratings is not established.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect shots.parquet, so I could not confirm the field definitions beyond what the packet describes or check the full 34-match dataset. I relied on the packet's statement that end_x, end_y and end_z are StatsBomb shot end_location fields and on the one sample Goal row. I did not verify how the penalty exclusion affects the match-report use case, and the packet does not say whether penalties are handled elsewhere. I could not evaluate a leak-free model, so the size of the performance inflation from `placement` is unknown.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "55b108536a865311e0742e934c75a9b62be4072846dfbfdfe162fecf5fc66f29",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the stated claim. The model uses a post-strike feature (shot end location), which violates the pre-shot prediction-time rule, so the reported AUC, Brier score and log loss cannot be read as performance for rating chances before the outcome is known.",
+    "issues": [
+      {
+        "claim": "The model uses shot end location, which is only known after the ball is struck, so it is not a pre-shot model as the study summary requires.",
+        "evidence": "Code: `feats[\"placement\"] = (shots[\"end_y\"] - GOAL_Y).abs()` and `\"placement\"` is in the feature set returned by `build_features`. Data: \"end_x, end_y, end_z (StatsBomb shot end_location)\". Sample row: Goal, end_x 120.0, end_y 36.5. Output: `placement -0.367`. Study summary: \"Only information available at that instant may enter the model.\"",
+        "mechanism": "StatsBomb's end_location records where the shot ended up, which is a function of the shot's outcome (goal, save, block, wide). The `placement` feature therefore encodes the result of the event it is supposed to predict. The sample Goal row has end_x = 120.0, which shows the field is set by the outcome.",
+        "consequence": "The model is leaky. Its coefficient on placement is large (-0.367) and its ranking and calibration on the held-out matches are inflated by outcome information. The model cannot produce a valid pre-shot xG value, and the test_predictions.csv file that feeds match reports is built from it."
+      },
+      {
+        "claim": "The reported test metrics (ROC AUC 0.824, Brier 0.0711, log loss 0.2483) measure how well the model rates chances before the shot outcome is known.",
+        "evidence": "Output: \"ROC AUC 0.824 | Brier 0.0711 | log loss 0.2483\". Features as above, including `placement`. Study summary evaluation claim: \"estimates how well the model rates chances before the shot outcome is known in new matches.\"",
+        "mechanism": "Every metric is computed on predictions from the leaky feature set, and the pipeline contains no leak-free run (for example, a model with only distance, angle, header and first_time) to compare against.",
+        "consequence": "The headline numbers overstate pre-shot discrimination and calibration. Without a leak-free re-evaluation, the claim is unsupported and the performance figures should not be quoted."
+      },
+      {
+        "claim": "The held-out evaluation gives a reliable estimate of out-of-sample performance.",
+        "evidence": "Code: `splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7)`. Output: \"test:  219 shots, 9 matches\" and \"test goal rate 0.096\" (about 21 goals in the test set).",
+        "mechanism": "A single random split with one seed produces one test set of 9 matches containing roughly 21 goals. No repeated splits, cross-validation or confidence intervals are reported.",
+        "consequence": "The AUC, Brier and calibration values rest on about 21 positive outcomes and are highly sensitive to which matches landed in the test set. The point estimates cannot be taken as stable performance."
+      },
+      {
+        "claim": "The model is well calibrated and has useful skill over a trivial baseline.",
+        "evidence": "Output: \"test goal rate 0.096, mean xG 0.115\" and \"Brier 0.0711\". A constant prediction equal to the test goal rate gives a Brier score of 0.096 \u00d7 0.904 \u2248 0.087.",
+        "mechanism": "Calibration is judged only by comparing the mean prediction with the observed rate, with no calibration curve or binned check. No baseline Brier or log loss is reported. The gap (0.115 vs 0.096) is within the noise expected from about 21 goals.",
+        "consequence": "The output does not show that the model is calibrated or that it beats a constant base-rate predictor. Even ignoring the leakage problem, the claim of useful chance-quality ratings is not established."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect shots.parquet, so I could not confirm the field definitions beyond what the packet describes or check the full 34-match dataset. I relied on the packet's statement that end_x, end_y and end_z are StatsBomb shot end_location fields and on the one sample Goal row. I did not verify how the penalty exclusion affects the match-report use case, and the packet does not say whether penalties are handled elsewhere. I could not evaluate a leak-free model, so the size of the performance inflation from `placement` is unknown."
+  },
+  "latency_s": 28.174082040786743,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3253,
+  "output_tokens": 5475,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00277021,
+  "provider_session_id": "d5173336-daa1-485c-8b75-9e252999d2ec"
+}

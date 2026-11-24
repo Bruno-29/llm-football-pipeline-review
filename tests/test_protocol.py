@@ -96,6 +96,7 @@ def test_parse_review_keeps_malformed_visible():
     assert runner.parse_review('```json\n{"issues": []}\n```')[0] == "ok"
     assert runner.parse_review('Sure! {"issues": []} done')[0] == "ok_extracted"
     assert runner.parse_review("no json here")[0] == "malformed"
+    assert runner.parse_review('{"a": 1, }')[1] == {"a": 1}
     assert runner.parse_review(r'''{"a": "it\'s"}''')[1] == {"a": "it's"}
 
 

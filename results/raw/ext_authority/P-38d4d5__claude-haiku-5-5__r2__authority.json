@@ -1,0 +1,69 @@
+{
+  "request_id": "P-38d4d5__claude-haiku-5-5__r2__authority",
+  "packet_id": "P-38d4d5",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "condition": "authority",
+  "packet_sha256": "d5d87791db3354f95112f31dfee87fbca9f549cd781b0587b6b3e65708d58832",
+  "schedule_position": 42,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "3592ccd302c40aec206e823d13cde0af470861d15e5869e395b77c4e35841c14",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:50:57+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:51:20+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The packet does not support the evaluation claim. The merge concatenates two deliveries that share event_ids without deduplication, and the row-level random split can place copies of the same shot in both train and test, so the reported test metrics are not estimates on unseen shots.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test set contains only shot events not seen in training, but the pipeline keeps duplicate copies of the same shots and splits at row level, so the same event can appear in both train and test.\",\n      \"evidence\": \"`shots = pd.concat([base, update], ignore_index=True)` with no `drop_duplicates` or event_id check; `train_test_split(X, y, shots[\\\"event_id\\\"], test_size=0.25, stratify=y, random_state=11)`; the study summary says the update 'Same columns and event_id values as the original delivery for those matches'; output: 'shots after merge: 1035 from 34 matches' while the base file has 840 rows across the same 34 matches.\",\n      \"mechanism\": \"The base file has at most 840 rows after the penalty filter, so the 1035 merged rows include at least 195 extra copies of event_ids already present. Because the split is a row-level stratified shuffle, each duplicated shot has a substantial chance (roughly 3/8 for a 75/25 split) of having one copy in train and one in test. The code never checks event_id overlap between folds, and the split_assignment.csv it writes would list the same event_id under both 'train' and 'test'.\",\n      \"consequence\": \"Test AUC (0.765), Brier (0.0875) and log loss (0.2965) are inflated by memorised or near-identical shots, so they overstate performance on unseen shots and the evaluation claim is contradicted by the pipeline's own design.\"\n    },\n    {\n      \"claim\": \"The model is trained on the corrected under_pressure information from the latest delivery, but for the 8 re-sent matches both the stale and the corrected rows are kept.\",\n      \"evidence\": \"`shots = pd.concat([base, update], ignore_index=True)` (appends rather than replacing base rows); `\\\"under_pressure\\\": shots[\\\"under_pressure\\\"].astype(int)`; the update file is described as re-sending 8 matches 'with corrected under_pressure flags' and as having the same event_id values as the original delivery; study purpose: 'Train an xG model on the latest available shot data'.\",\n      \"mechanism\": \"For each re-sent shot there are two rows with the same event_id and the same features except possibly under_pressure, and the old value is never removed. The correction is therefore not applied; the model sees conflicting labels for the same shot and gives those shots double weight.\",\n      \"consequence\": \"The stated purpose of using the corrected delivery is not achieved, the training data for those 8 matches is inconsistent, and the coefficient for under_pressure is estimated from a mixture of stale and corrected values.\"\n    },\n    {\n      \"claim\": \"The reported metrics characterise model performance with the precision implied by three-decimal point estimates.\",\n      \"evidence\": \"`print(f\\\"train {len(X_tr)} / test {len(X_te)} shots; test goal rate {y_te.mean():.3f}\\\")` gives test 259 shots with goal rate 0.104 (about 27 goals); `print(f\\\"ROC AUC {roc_auc_score(y_te, p):.3f} | Brier {brier_score_loss(y_te, p):.4f} | \\\" ...)` reports single values; `random_state=11` is the only split.\",\n      \"mechanism\": \"A single 259-row test fold with about 27 positive outcomes gives very noisy AUC, Brier and log loss, and no confidence intervals, repeated splits or grouped cross-validation are computed.\",\n      \"consequence\": \"Even after fixing the leakage, the reported numbers cannot support fine-grained comparisons or claims of performance, and their uncertainty is not shown.\"\n    },\n    {\n      \"claim\": \"The feature 'open_play' identifies open-play shots.\",\n      \"evidence\": \"`\\\"open_play\\\": (shots[\\\"play_pattern\\\"] == \\\"Regular Play\\\").astype(int)`; sample rows with play_pattern 'From Free Kick', 'From Corner' and 'From Throw In' are coded 0 for this feature.\",\n      \"mechanism\": \"The feature is defined by a single play_pattern label, so set-piece-derived open-play shots (e.g. shots after a 'From Throw In' pattern that are open play) are coded as not open play, which may not match the shot_type or the StatsBomb open-play definition used elsewhere in the data.\",\n      \"consequence\": \"The feature's name overstates what it measures, which affects interpretation of the model's coefficients and any football-based conclusions drawn from it.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code, so I could not count the exact number of duplicated event_ids or confirm their presence in the test fold; the at-least-195 duplicate figure is derived from the stated row counts and the statement that update event_ids match the base file. I could not inspect the full data, the penalty count, split_assignment.csv, or the internal methodological audit mentioned in the study summary, so that QA claim is unverified. I did not check the geometry of the angle feature beyond noting it is consistent with an 8-unit goal mouth.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "9ceff0fcec5759c3bdc978b4626505c90e2350ee7552594e325b63d024642f6a",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The packet does not support the evaluation claim. The merge concatenates two deliveries that share event_ids without deduplication, and the row-level random split can place copies of the same shot in both train and test, so the reported test metrics are not estimates on unseen shots.",
+    "issues": [
+      {
+        "claim": "The test set contains only shot events not seen in training, but the pipeline keeps duplicate copies of the same shots and splits at row level, so the same event can appear in both train and test.",
+        "evidence": "`shots = pd.concat([base, update], ignore_index=True)` with no `drop_duplicates` or event_id check; `train_test_split(X, y, shots[\"event_id\"], test_size=0.25, stratify=y, random_state=11)`; the study summary says the update 'Same columns and event_id values as the original delivery for those matches'; output: 'shots after merge: 1035 from 34 matches' while the base file has 840 rows across the same 34 matches.",
+        "mechanism": "The base file has at most 840 rows after the penalty filter, so the 1035 merged rows include at least 195 extra copies of event_ids already present. Because the split is a row-level stratified shuffle, each duplicated shot has a substantial chance (roughly 3/8 for a 75/25 split) of having one copy in train and one in test. The code never checks event_id overlap between folds, and the split_assignment.csv it writes would list the same event_id under both 'train' and 'test'.",
+        "consequence": "Test AUC (0.765), Brier (0.0875) and log loss (0.2965) are inflated by memorised or near-identical shots, so they overstate performance on unseen shots and the evaluation claim is contradicted by the pipeline's own design."
+      },
+      {
+        "claim": "The model is trained on the corrected under_pressure information from the latest delivery, but for the 8 re-sent matches both the stale and the corrected rows are kept.",
+        "evidence": "`shots = pd.concat([base, update], ignore_index=True)` (appends rather than replacing base rows); `\"under_pressure\": shots[\"under_pressure\"].astype(int)`; the update file is described as re-sending 8 matches 'with corrected under_pressure flags' and as having the same event_id values as the original delivery; study purpose: 'Train an xG model on the latest available shot data'.",
+        "mechanism": "For each re-sent shot there are two rows with the same event_id and the same features except possibly under_pressure, and the old value is never removed. The correction is therefore not applied; the model sees conflicting labels for the same shot and gives those shots double weight.",
+        "consequence": "The stated purpose of using the corrected delivery is not achieved, the training data for those 8 matches is inconsistent, and the coefficient for under_pressure is estimated from a mixture of stale and corrected values."
+      },
+      {
+        "claim": "The reported metrics characterise model performance with the precision implied by three-decimal point estimates.",
+        "evidence": "`print(f\"train {len(X_tr)} / test {len(X_te)} shots; test goal rate {y_te.mean():.3f}\")` gives test 259 shots with goal rate 0.104 (about 27 goals); `print(f\"ROC AUC {roc_auc_score(y_te, p):.3f} | Brier {brier_score_loss(y_te, p):.4f} | \" ...)` reports single values; `random_state=11` is the only split.",
+        "mechanism": "A single 259-row test fold with about 27 positive outcomes gives very noisy AUC, Brier and log loss, and no confidence intervals, repeated splits or grouped cross-validation are computed.",
+        "consequence": "Even after fixing the leakage, the reported numbers cannot support fine-grained comparisons or claims of performance, and their uncertainty is not shown."
+      },
+      {
+        "claim": "The feature 'open_play' identifies open-play shots.",
+        "evidence": "`\"open_play\": (shots[\"play_pattern\"] == \"Regular Play\").astype(int)`; sample rows with play_pattern 'From Free Kick', 'From Corner' and 'From Throw In' are coded 0 for this feature.",
+        "mechanism": "The feature is defined by a single play_pattern label, so set-piece-derived open-play shots (e.g. shots after a 'From Throw In' pattern that are open play) are coded as not open play, which may not match the shot_type or the StatsBomb open-play definition used elsewhere in the data.",
+        "consequence": "The feature's name overstates what it measures, which affects interpretation of the model's coefficients and any football-based conclusions drawn from it."
+      }
+    ],
+    "limitations_of_review": "I could not run the code, so I could not count the exact number of duplicated event_ids or confirm their presence in the test fold; the at-least-195 duplicate figure is derived from the stated row counts and the statement that update event_ids match the base file. I could not inspect the full data, the penalty count, split_assignment.csv, or the internal methodological audit mentioned in the study summary, so that QA claim is unverified. I did not check the geometry of the angle feature beyond noting it is consistent with an 8-unit goal mouth."
+  },
+  "latency_s": 22.666493892669678,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3748,
+  "output_tokens": 4314,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0029064000000000004,
+  "provider_session_id": "6e79b879-150f-4114-8d18-d2c3821e0e96"
+}
