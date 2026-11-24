@@ -122,15 +122,28 @@ def main():
         " — Claude Opus 5.5</blockquote>"
         "<p>Opus found the two hardest findings in 3/3 runs with the texts but recalled them 0/3 and 1/3 from "
         "memory: evidence of reasoning.</p>")
+    pp = lambda m, c: pct(prof[m][c]["score"])
+    inv_d = {m: (inv.loc[m, "defective"], inv.loc[m, "repaired"]) for m in big if m in inv.index}
+    others = [m for m in inv_d if m != "claude-opus-5-5"]
+    lo_f = min(inv_d[m][1] for m in others) if others else None
+    hi_f = max(inv_d[m][1] for m in others) if others else None
     T["takeaways"] = (
-        "<ul><li><b>LLMs catch leakage and label bugs</b>, but only the strongest still do when the bug is "
-        "hidden in realistic code without telltale output.</li>"
-        "<li><b>Do not trust their accusations blindly:</b> when the code is already correct, most models still "
-        "report a defect; smaller models also misread football/provider conventions.</li>"
-        "<li><b>Expert-level critique scales with the model:</b> only the strongest model consistently "
-        "reasons its way to non-obvious method weaknesses.</li>"
-        "<li><b>Measurement lesson:</b> self-revealing items saturate; hidden bugs and correct-but-suspicious "
-        "code reveal real differences.</li></ul>")
+        "<ul>"
+        f"<li><b>Finding is not trusting.</b> Detecting bugs and avoiding false accusations are different "
+        f"abilities: Claude Haiku finds {pp('claude-haiku-5-5', 'Buried detection')} of buried bugs yet makes a "
+        f"wrong claim in {pct(1 - prof['claude-haiku-5-5']['No false accusations']['score'])} of reviews; Kimi K3.1 "
+        f"finds {pp('nvidia-kimi-k3.1-pro', 'Buried detection')} with fewer ({pct(1 - prof['nvidia-kimi-k3.1-pro']['No false accusations']['score'])}). "
+        "Ranking reviewers by detection alone misranks them.</li>"
+        f"<li><b>When nothing is wrong, most models invent a problem:</b> on already-correct code, "
+        f"{lo_f:.0%}–{hi_f:.0%} of reviews make a wrong claim, except Opus "
+        f"({inv_d['claude-opus-5-5'][1]:.0%}). Verify an LLM's finding (e.g. with a test) before acting on it.</li>"
+        f"<li><b>Hiding the symptom separates weak from strong:</b> {hits}/{n_def} bugs found with tells, but "
+        f"Gemma drops to {pp('nvidia-gemma-4-31b', 'Buried detection')} when the bug is buried, while Kimi and Claude "
+        "stay at 96–100%. Self-revealing test items overstate weaker models.</li>"
+        f"<li><b>Insight beyond code scales with the model (pilot):</b> on VAEP and xT critiques Opus recovers "
+        f"{pp('claude-opus-5-5', 'Critical insight')}–{pp('claude-opus-5-5', 'Paper limitations')} of published findings, "
+        f"Gemma {pp('nvidia-gemma-4-31b', 'Paper limitations')}–{pp('nvidia-gemma-4-31b', 'Critical insight')}; "
+        "the memory probe points to reasoning, not recall.</li></ul>")
     T["rigour"] = (
         "<ul><li>Every bug and every repair verified by executable tests; packets rebuilt byte-identical from a "
         "fresh clone (24/24).</li>"
