@@ -90,7 +90,8 @@ def figure(prof: dict, path) -> None:
                      for c in cats] for m in models])
     cmap = matplotlib.colors.LinearSegmentedColormap.from_list(
         "blue", ["#f3f7fc", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])
-    fig, ax = plt.subplots(figsize=(13.5, 1.6 + 0.95 * len(models)))
+    row_h = 0.95 if len(models) <= 6 else 0.74  # keep the results column on one page
+    fig, ax = plt.subplots(figsize=(13.5, 1.6 + row_h * len(models)))
     shown = np.where(np.isnan(mat), 0, mat)
     ax.imshow(shown, cmap=cmap, vmin=0, vmax=1, aspect="auto")
     for i, m in enumerate(models):
