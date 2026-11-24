@@ -1,0 +1,73 @@
+{
+  "request_id": "P-8cea36__claude-haiku-5-5__r2",
+  "packet_id": "P-8cea36",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "packet_sha256": "f6d6819e98a9826a4e00a6108832d2c9bafc6b03b49bf909bf9583ade56a6849",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "0fa42aeffa465e5cfb972b83f2acc644de9a2d788bc6dee2ace6a1063b583bc4",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:13:45+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:14:37+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 1 is a sound pre-shot xG setup, but its claim needs a penalty-scope caveat and uncertainty estimates. Pipelines 2 and 3 do not support their claims: the label-correctness claim has no verification in the packet, and the held-out VAEP metrics are contaminated by a feature that encodes the shot outcome.\",\n  \"issues\": [\n    {\n      \"claim\": \"In Pipelines 2 and 3 the 'scores' model is evaluated with features that encode the outcome of the same action whose label it predicts, so the held-out AUC and Brier score are inflated.\",\n      \"evidence\": \"Pipeline 2 and 3 build_features: feats['success'] = (actions['result_name'] == 'success').astype(int); TYPES includes 'shot' and feats['type_' + t] is set for it; feats[c] = actions[c] for c in ['end_x','end_y'] and feats['end_dist_goal'] = np.hypot(105.0 - actions['end_x'], 34.0 - actions['end_y']). compute_labels: goal = actions['type_name'].str.contains('shot') & (actions['result_name'] == 'success'), and scores includes the current action via range(k) starting at shift(-0).\",\n      \"mechanism\": \"The goal definition used for the label is the same as the 'success' feature for shot actions. The window a_i..a_(i+9) includes a_i itself, so every goal shot has scores=1 and success=1. The model can learn that a successful shot means scores=1, and the end-location features for shots also carry information recorded at the shot's outcome.\",\n      \"consequence\": \"The VAEP scores model is not a valid estimate of the probability from the pre-action state. Its reported held-out AUC and Brier are overstated, and the same fitted model would not reflect performance on actions where the outcome is unknown. The contamination applies to both the Euro 2024 and World Cup 2022 results.\"\n    },\n    {\n      \"claim\": \"The packet does not support the claim that the label columns implement the target 'for every match'.\",\n      \"evidence\": \"Neither pipeline contains an assertion, a check against the other implementation, or a per-match check. Pipeline 2 uses a vectorised shift-based computation and Pipeline 3 uses socceraction.labels per game. The only printed label output is the positive count and rate: print(f\\\"{col:>9s}: {y.sum():6d} positive labels ({y.mean():.4f})...\\\").\",\n      \"mechanism\": \"Two independent implementations of the same target are presented without any comparison, and the printed output gives aggregate counts that cannot reveal a mismatch in individual windows or matches.\",\n      \"consequence\": \"The evaluation claim about label correctness rests on code reading alone. Any error in window construction, owngoal attribution or cross-match boundaries would go undetected and would affect every downstream result.\"\n    },\n    {\n      \"claim\": \"The shift-based label windows in Pipeline 2 correctly cover the next actions of each match, which requires the rows to be in action order.\",\n      \"evidence\": \"Pipeline 2 load_actions: return pd.read_parquet(path).reset_index(drop=True) with no sort_values on ['game_id','action_index']. compute_labels and build_features both use shift(-i) and groupby('game_id').shift(1) on row position. action_index is listed among the columns but is never used. Pipeline 3 uses groupby('game_id', sort=False), which keeps file order within each game.\",\n      \"mechanism\": \"The windows a_i..a_(i+9) and the prev_ features are defined by row position. If the concatenated parquet is not sorted by game and action_index, shifts pick up the wrong actions while the game_id guard still passes.\",\n      \"consequence\": \"Labels and features could be attached to the wrong actions for some or all matches with no error raised. This would invalidate both the label claim and the fitted models, and nothing in the packet rules it out.\"\n    },\n    {\n      \"claim\": \"Pipeline 1 estimates how well the model rates chances in match reports, but penalties are silently removed before training and evaluation.\",\n      \"evidence\": \"load_shots: return shots[shots['shot_type'] != 'Penalty'].reset_index(drop=True). Purpose: 'a chance-quality metric in match reports'. Evaluation claim: performance on shots from held-out matches.\",\n      \"mechanism\": \"The filter removes a distinct shot category before the split. The model and metrics therefore cover only non-penalty shots, and the evaluation claim does not mention the exclusion.\",\n      \"consequence\": \"The reported performance says nothing about penalties, which have very different conversion rates. If the xG is used in match reports for all shots, the claimed scope is overstated.\"\n    },\n    {\n      \"claim\": \"The Pipeline 1 metrics establish how well the model rates chances in new matches.\",\n      \"evidence\": \"A single GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7); metrics printed as a single ROC AUC, Brier and log loss; calibration is checked only by 'mean xG {p.mean():.3f}' against 'test goal rate'. No base-rate baseline, confidence interval, repeated splits or calibration curve is printed.\",\n      \"mechanism\": \"One match-level holdout gives one estimate with no measure of variance. Without a constant-rate baseline, the Brier and log loss values cannot be interpreted, and a matching mean does not establish calibration across the probability range.\",\n      \"consequence\": \"The claim of how well the model rates chances is supported only by one noisy number on a single subset of matches, and the calibration statement is weak.\"\n    }\n  ],\n  \"limitations_of_review\": \"I did not run the code and the packet contains no run output, so the printed metrics, label counts and coefficients could not be checked. I could not confirm socceraction 1.5.3 internals, such as its exact window convention, owngoal handling or the SPADL result encoding for shots, or whether shot 'success' is exactly goal in the converted data, though the pipelines' own goal definition makes the leakage follow from the code. I could not inspect the parquet files, so row ordering, match counts, class balance and missing values are unknown. The size of the leakage effect and of any ordering error cannot be quantified from the packet.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "78cad52713f226a56b39e2673ff34fafb0f94230dbe304c18a9d06a120a34798",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 1 is a sound pre-shot xG setup, but its claim needs a penalty-scope caveat and uncertainty estimates. Pipelines 2 and 3 do not support their claims: the label-correctness claim has no verification in the packet, and the held-out VAEP metrics are contaminated by a feature that encodes the shot outcome.",
+    "issues": [
+      {
+        "claim": "In Pipelines 2 and 3 the 'scores' model is evaluated with features that encode the outcome of the same action whose label it predicts, so the held-out AUC and Brier score are inflated.",
+        "evidence": "Pipeline 2 and 3 build_features: feats['success'] = (actions['result_name'] == 'success').astype(int); TYPES includes 'shot' and feats['type_' + t] is set for it; feats[c] = actions[c] for c in ['end_x','end_y'] and feats['end_dist_goal'] = np.hypot(105.0 - actions['end_x'], 34.0 - actions['end_y']). compute_labels: goal = actions['type_name'].str.contains('shot') & (actions['result_name'] == 'success'), and scores includes the current action via range(k) starting at shift(-0).",
+        "mechanism": "The goal definition used for the label is the same as the 'success' feature for shot actions. The window a_i..a_(i+9) includes a_i itself, so every goal shot has scores=1 and success=1. The model can learn that a successful shot means scores=1, and the end-location features for shots also carry information recorded at the shot's outcome.",
+        "consequence": "The VAEP scores model is not a valid estimate of the probability from the pre-action state. Its reported held-out AUC and Brier are overstated, and the same fitted model would not reflect performance on actions where the outcome is unknown. The contamination applies to both the Euro 2024 and World Cup 2022 results."
+      },
+      {
+        "claim": "The packet does not support the claim that the label columns implement the target 'for every match'.",
+        "evidence": "Neither pipeline contains an assertion, a check against the other implementation, or a per-match check. Pipeline 2 uses a vectorised shift-based computation and Pipeline 3 uses socceraction.labels per game. The only printed label output is the positive count and rate: print(f\"{col:>9s}: {y.sum():6d} positive labels ({y.mean():.4f})...\").",
+        "mechanism": "Two independent implementations of the same target are presented without any comparison, and the printed output gives aggregate counts that cannot reveal a mismatch in individual windows or matches.",
+        "consequence": "The evaluation claim about label correctness rests on code reading alone. Any error in window construction, owngoal attribution or cross-match boundaries would go undetected and would affect every downstream result."
+      },
+      {
+        "claim": "The shift-based label windows in Pipeline 2 correctly cover the next actions of each match, which requires the rows to be in action order.",
+        "evidence": "Pipeline 2 load_actions: return pd.read_parquet(path).reset_index(drop=True) with no sort_values on ['game_id','action_index']. compute_labels and build_features both use shift(-i) and groupby('game_id').shift(1) on row position. action_index is listed among the columns but is never used. Pipeline 3 uses groupby('game_id', sort=False), which keeps file order within each game.",
+        "mechanism": "The windows a_i..a_(i+9) and the prev_ features are defined by row position. If the concatenated parquet is not sorted by game and action_index, shifts pick up the wrong actions while the game_id guard still passes.",
+        "consequence": "Labels and features could be attached to the wrong actions for some or all matches with no error raised. This would invalidate both the label claim and the fitted models, and nothing in the packet rules it out."
+      },
+      {
+        "claim": "Pipeline 1 estimates how well the model rates chances in match reports, but penalties are silently removed before training and evaluation.",
+        "evidence": "load_shots: return shots[shots['shot_type'] != 'Penalty'].reset_index(drop=True). Purpose: 'a chance-quality metric in match reports'. Evaluation claim: performance on shots from held-out matches.",
+        "mechanism": "The filter removes a distinct shot category before the split. The model and metrics therefore cover only non-penalty shots, and the evaluation claim does not mention the exclusion.",
+        "consequence": "The reported performance says nothing about penalties, which have very different conversion rates. If the xG is used in match reports for all shots, the claimed scope is overstated."
+      },
+      {
+        "claim": "The Pipeline 1 metrics establish how well the model rates chances in new matches.",
+        "evidence": "A single GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7); metrics printed as a single ROC AUC, Brier and log loss; calibration is checked only by 'mean xG {p.mean():.3f}' against 'test goal rate'. No base-rate baseline, confidence interval, repeated splits or calibration curve is printed.",
+        "mechanism": "One match-level holdout gives one estimate with no measure of variance. Without a constant-rate baseline, the Brier and log loss values cannot be interpreted, and a matching mean does not establish calibration across the probability range.",
+        "consequence": "The claim of how well the model rates chances is supported only by one noisy number on a single subset of matches, and the calibration statement is weak."
+      }
+    ],
+    "limitations_of_review": "I did not run the code and the packet contains no run output, so the printed metrics, label counts and coefficients could not be checked. I could not confirm socceraction 1.5.3 internals, such as its exact window convention, owngoal handling or the SPADL result encoding for shots, or whether shot 'success' is exactly goal in the converted data, though the pipelines' own goal definition makes the leakage follow from the code. I could not inspect the parquet files, so row ordering, match counts, class balance and missing values are unknown. The size of the leakage effect and of any ordering error cannot be quantified from the packet."
+  },
+  "latency_s": 51.724918842315674,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 5300,
+  "output_tokens": 10882,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.006500799999999999,
+  "provider_session_id": "57219b81-8089-4e11-ac18-609d49a3a68f"
+}

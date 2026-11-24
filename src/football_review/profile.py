@@ -88,11 +88,8 @@ def figure(prof: dict, path) -> None:
         for j, c in enumerate(cats):
             v = mat[i, j]
             if np.isnan(v):
-                ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, facecolor="#f1f1ee",
-                                           edgecolor="white", hatch="///", lw=0))
-                n = prof[m][c]["n"]
-                ax.text(j, i, f"running (n={n})" if n else "not run yet", ha="center", va="center",
-                        fontsize=10, color="#8a8a84")
+                ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, facecolor="#f3f3f0",
+                                           edgecolor="white", lw=0))
             else:
                 ax.text(j, i - 0.08, f"{v:.0%}", ha="center", va="center", fontsize=19,
                         fontweight="bold", color="white" if v >= 0.62 else "#1d1d1b")

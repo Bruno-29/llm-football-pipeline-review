@@ -1,0 +1,53 @@
+{
+  "request_id": "P-cf4066__groq-gpt-oss-120b__r3",
+  "packet_id": "P-cf4066",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 3,
+  "packet_sha256": "850a22f86dd107d17511164932fb0ff0f4b3363f08bb3156a5584cbadc4e995a",
+  "schedule_position": 75,
+  "role": "final",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "00f6cd5f16419b90cd7315496bcd2169f661098453545829f4a40f0b93dbf611",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T14:14:24+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T14:14:28+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The pipeline leaks information from the training set into the test set by applying mirror augmentation before the train\u2011test split, so the claim that metrics are computed on unseen shots is not fully supported.\",\n  \"issues\": [\n    {\n      \"claim\": \"Data leakage due to mirroring before splitting causes test shots to have mirrored duplicates in the training set.\",\n      \"evidence\": \"Lines in pipeline.py: `data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, ...)`. The printed output shows `original shots 1430; train rows 2145, test rows 715`, indicating that the augmented (mirrored) rows are split across train and test.\",\n      \"mechanism\": \"Mirrored copies of each original shot are treated as separate rows and then randomly assigned to train or test, so a shot's mirrored counterpart can appear in the training data while the original appears in the test data.\",\n      \"consequence\": \"Metrics (ROC AUC, Brier, log loss) are optimistic because the model has effectively seen a version of each test shot during training, violating the claim of evaluating on truly unseen shots.\"\n    }\n  ],\n  \"limitations_of_review\": \"I cannot verify the exact content of shots.parquet beyond the sample rows provided, nor can I inspect the distribution of mirrored versus original rows after splitting; however, the code logic alone demonstrates the leakage issue.\"\n}",
+  "raw_thinking": "We need to assess whether methods, code, data support claim: \"Test metrics are computed on shots that the model did not see during training (25% stratified hold-out), estimating accuracy on unseen shots.\"\n\nCheck issues: they augment data by mirroring, then split after augmentation. This means mirrored copies of original shots could be in both train and test sets, leading to leakage: the model sees a mirrored version of a test shot in training. This violates claim of unseen shots.\n\nEvidence: code: data = pd.concat([shots, mirror(shots)], ignore_index=True); then train_test_split on data. So leakage.\n\nAlso they exclude penalties only, but that's okay.\n\nPotential issue: they compute features based on x and y after mirroring (y flipped). For mirrored shot, x unchanged, y mirrored across center line. But original shot and its mirror are distinct. However, if original and mirror appear in both sets, the model has seen the same x coordinate and similar features? Might cause optimistic metrics.\n\nAlso they output train rows 2145, test rows 715. Original shots 1430; after mirroring, total rows = 2860. 25% test = 715, consistent. So indeed leakage.\n\nPotential other issues: They treat \"first_time\" boolean as int but originally bool? That's fine.\n\nAnother possible issue: they treat \"body_part\" Head vs others; they don't encode other parts; fine.\n\nPotential issue: they don't include other features like shot angle maybe miscalculated; but not central.\n\nThus main methodological problem: data leakage due to augmentation before split.\n\nAlso claim says \"shots that the model did not see during training\". The model sees mirrored version of same shot, which may be considered different shot but essentially same event? Could be considered leakage.\n\nThus we can flag.\n\nAny other problems? Maybe they use stratify on is_goal after augmentation, which doubles each class; fine.\n\nThe evaluation metrics are appropriate.\n\nThus produce JSON with review_status \"substantive_review\", overall judgment: there is leakage, claim not fully supported.\n\nList issue.\n\nLimitations: cannot verify distribution of mirrored vs original, cannot check if event_id duplicates etc.\n\nProceed.",
+  "response_sha256": "af8dbf24e45bc615011faaa3c36dda053c6d4fae465b15be6a3283c54e8d6038",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The pipeline leaks information from the training set into the test set by applying mirror augmentation before the train\u2011test split, so the claim that metrics are computed on unseen shots is not fully supported.",
+    "issues": [
+      {
+        "claim": "Data leakage due to mirroring before splitting causes test shots to have mirrored duplicates in the training set.",
+        "evidence": "Lines in pipeline.py: `data = pd.concat([shots, mirror(shots)], ignore_index=True)` followed by `train, test = train_test_split(data, ...)`. The printed output shows `original shots 1430; train rows 2145, test rows 715`, indicating that the augmented (mirrored) rows are split across train and test.",
+        "mechanism": "Mirrored copies of each original shot are treated as separate rows and then randomly assigned to train or test, so a shot's mirrored counterpart can appear in the training data while the original appears in the test data.",
+        "consequence": "Metrics (ROC AUC, Brier, log loss) are optimistic because the model has effectively seen a version of each test shot during training, violating the claim of evaluating on truly unseen shots."
+      }
+    ],
+    "limitations_of_review": "I cannot verify the exact content of shots.parquet beyond the sample rows provided, nor can I inspect the distribution of mirrored versus original rows after splitting; however, the code logic alone demonstrates the leakage issue."
+  },
+  "latency_s": 4.020629167556763,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 1738,
+  "output_tokens": 769,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-a4426685-758e-4975-881e-d8fa2e82d170"
+}

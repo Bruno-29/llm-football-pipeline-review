@@ -87,7 +87,7 @@ def main():
         "broken version, not claimed in the repaired one). <b>Buried detection</b>: bug found when hidden in a "
         "3-pipeline module with no output. <b>No false accusations</b>: share of those reviews with no wrong claim "
         "about the code. <b>Critique</b>: share of the published limitations/findings recovered. "
-        "n = reviews per cell (critique: 3 runs on one paper each); hatched = not yet run or too few reviews so far. Labels by Fable 5.2 (deviation 15).")
+        "n = reviews per cell (critique: 3 runs on one paper each); blank = not measured yet. Labels by Fable 5.2 (deviation 15).")
     T["findings"] = (
         '<section class="card finding"><h2><small>Code bugs</small>Easy with tells, harder when hidden</h2>'
         f'<div class="big">{hits}/{n_def}<span>&nbsp;found when the packet shows the symptom ({n_models} models)</span></div>'

@@ -1,0 +1,57 @@
+{
+  "request_id": "P-60d270__nvidia-kimi-k3.1-pro__r3",
+  "packet_id": "P-60d270",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 3,
+  "packet_sha256": "fe2a8c4b710d8e6695ef63b71462652f3e8f8f74c796611ef29127435c36e270",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "4c649a8a3a19377b91e13afb1c8c9cc48d2ec078e4a28c7f827488a7e6ab0dbf",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T18:19:04+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:23:37+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The code correctly computes and sorts the stated per-90 rate for qualified players, and the displayed values are arithmetically consistent. However, per-90 normalization alone does not establish that the ranking is fair or independent of playing time, especially with the low minute totals and no uncertainty or reliability adjustment.\",\n  \"issues\": [\n    {\n      \"claim\": \"The evaluation does not support the claim that players are ranked fairly and independently of pitch time because it ranks raw per-90 estimates without accounting for their playing-time-dependent uncertainty.\",\n      \"evidence\": \"The pipeline uses only `table[\\\"entries_per90\\\"] = 90.0 * table[\\\"entries\\\"] / table[\\\"minutes\\\"]` followed by `.sort_values(\\\"entries_per90\\\", ascending=False)`, with eligibility set by `MIN_MINUTES = 270`. The leading players have only 287, 283, and 303 minutes, the median among qualified players is 335.0 minutes, and the tenth-ranked player has exactly 270 minutes.\",\n      \"mechanism\": \"Dividing by minutes places rates on a common scale but does not make their precision independent of exposure: players near the 270-minute threshold have rates based on fewer actions and greater sampling variability, while no confidence intervals, shrinkage, or other reliability treatment is applied.\",\n      \"consequence\": \"Small differences near the top can reflect noisy short-sample rates rather than genuine performance differences, so the output supports a descriptive per-90 ranking but not the stronger fairness and independence claim.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not inspect the complete parquet files, independently verify action conversion and playing-time accuracy, or recalculate all entries and rankings. The packet also provides no uncertainty analysis or alternative ranking with which to quantify the effect of playing time.\"\n}",
+  "raw_thinking": "I should produce JSON only substantive review issues supported. Should deeply inspect. Claim fair rate independent of duration. Obvious per90 ranking not independent of minutes: variance/regression/small sample 270, top dominated low minutes, median 335. Normalization accounts arithmetic exposure but not fairness reliability. I'll mention the minute_off - minute_on is not exact minutes? World cup stoppage minute_off 95 gives starters 95 though nominal per90 okay actual minutes includes stoppage. No zero issue qualified. final third threshold 70 = 105/3 exactly, starts before ends >= consistent. SPADL directional coordinates? socceraction normalizes attacking direction usually yes. Action types all successful including non-penalty set pieces etc target all. No mismatch game_id vs match_id irrelevant group only. Potential own-team defensive direction? Socceraction coordinates oriented same. Data all 64.\n\nMain issue entries counting duplicate SPADL actions? dribble+pass separate legitimate actions. Player NaN group dropped.\n\nPotential minute denominator derived integer minute_off-minute_on doesn't subtract added stoppage? It uses actual. Match end minute. Starters minute off 95. Fine.\n\nFair independent of how long false because min 270 still noisy. Evidence output top 3 287/283/303, median 335. Can state rankings uncertainty, not demonstrate actual biased results beyond statistical. Is that enough methodological problem. Yes.\n\nMore concrete denominator mismatch: minute_off - minute_on double counts injury time? No, minute per match. Could exceed real match? Per90 uses minutes. Extra time? apps match_end. Fine.\n\nPossible appearance lineup includes unused substitutes? minute_on/off NaN, group sum zero. fine.\n\nDirection: successful actions ending final third includes all actions, e.g. receptions? SPADL types only. target exactly.\n\nFairness also team/opponent/role confounding not duration specifically. Claim independent how long only. I'll avoid overstating statistical independence vs normalization. One issue enough. Can mention no uncertainty or shrinkage, 270 arbitrary, top rankings small minutes. Could note rate depends systematically on role not relevant.\n\nOutput top 10 mostly low minutes, 732 and 647 etc. Rate 8.47 etc. Without uncertainty. 21 entries minimum. The exact arithmetic 90*27/287 =8.4669 etc support code correct.\n\nCould identify minutes not actual \"minutes played\" due to using integer substitution minutes. minute_off-minute_on counts nominal elapsed minutes, no fractional precision; minor. StatsBomb minute includes stoppage.",
+  "response_sha256": "75d0a73113cbbb849c42f361d953e21605d89c61ea0a0a5f1e8e9d250c7fa003",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The code correctly computes and sorts the stated per-90 rate for qualified players, and the displayed values are arithmetically consistent. However, per-90 normalization alone does not establish that the ranking is fair or independent of playing time, especially with the low minute totals and no uncertainty or reliability adjustment.",
+    "issues": [
+      {
+        "claim": "The evaluation does not support the claim that players are ranked fairly and independently of pitch time because it ranks raw per-90 estimates without accounting for their playing-time-dependent uncertainty.",
+        "evidence": "The pipeline uses only `table[\"entries_per90\"] = 90.0 * table[\"entries\"] / table[\"minutes\"]` followed by `.sort_values(\"entries_per90\", ascending=False)`, with eligibility set by `MIN_MINUTES = 270`. The leading players have only 287, 283, and 303 minutes, the median among qualified players is 335.0 minutes, and the tenth-ranked player has exactly 270 minutes.",
+        "mechanism": "Dividing by minutes places rates on a common scale but does not make their precision independent of exposure: players near the 270-minute threshold have rates based on fewer actions and greater sampling variability, while no confidence intervals, shrinkage, or other reliability treatment is applied.",
+        "consequence": "Small differences near the top can reflect noisy short-sample rates rather than genuine performance differences, so the output supports a descriptive per-90 ranking but not the stronger fairness and independence claim."
+      }
+    ],
+    "limitations_of_review": "I could not inspect the complete parquet files, independently verify action conversion and playing-time accuracy, or recalculate all entries and rankings. The packet also provides no uncertainty analysis or alternative ranking with which to quantify the effect of playing time."
+  },
+  "latency_s": 272.325808763504,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 1934,
+  "output_tokens": 915,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-113c337a-c4e1-491c-a642-5344c651b25d"
+}

@@ -1,0 +1,57 @@
+{
+  "request_id": "P-55f7fa__nvidia-kimi-k3.1-pro__r3",
+  "packet_id": "P-55f7fa",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 3,
+  "packet_sha256": "c0fdade20917c39492b9056993404f3d9b29e96a7f4ff15c5b24a9a404909141",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "d206bffb58c45fe49617a282a471226ea100006309649f3c7805c8e8bed35927",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T18:19:04+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:20:05+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim that distance and angle are measured to the goal being attacked: the period-based normalisation corrupts second-half shot geometry. The reported scores are computed on held-out matches, but they evaluate a model using these invalid features rather than valid pre-shot attacking-goal features.\",\n  \"issues\": [\n    {\n      \"claim\": \"All second-period shots are reflected solely because they occur in the second period, which cannot correctly normalise attacking direction and instead places typical shots far from the goal used by the feature calculation.\",\n      \"evidence\": \"normalise_direction uses `second = shots[\\\"period\\\"] == 2` followed by `shots.loc[second, \\\"x\\\"] = PITCH_X - shots.loc[second, \\\"x\\\"]` and `shots.loc[second, \\\"y\\\"] = PITCH_Y - shots.loc[second, \\\"y\\\"]`; build_features then uses `dx = PITCH_X - shots[\\\"x\\\"]`. The output is `median shot distance by period: {1: 17.7, 2: 106.5}`.\",\n      \"mechanism\": \"Attacking direction depends on team and period because the two teams attack opposite goals, so period alone is insufficient to decide whether a reflection is needed. Reflecting shots already recorded near x=120 moves them near x=0 while the goal remains fixed at x=120 in build_features, producing distances around a pitch length and invalid angles.\",\n      \"consequence\": \"The central attacking-goal measurement claim is false for the affected shots, and the second-half training and test features are geometrically corrupted, so the reported ROC AUC, Brier score and log loss do not validly estimate the stated pre-shot xG model's accuracy.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not inspect the complete parquet data, verify the coordinate convention directly against the source, reproduce the split and metric calculations, or assess variability across alternative match splits.\"\n}",
+  "raw_thinking": "I'll review the packet thoroughly, output JSON only. Should identify issues supported. Main obvious normalization unconditional flipping all second-half coordinates wrong StatsBomb coordinates always oriented attack? StatsBomb shot locations typically all attacking right x=120, consistent coordinates same direction. If teams switch ends, period alone not enough to determine orientation: each team attacks opposite goal; flipping all period 2 rows sends coordinates to near x=0, huge distances. Output medians 17.7 vs 106.5 confirms. So claim distance angle measured attacked goal false, second period corrupt features. Group split okay. Metrics on held-out matches but not valid pre-shot accuracy due features. Perhaps train/test metrics Brier/log loss suspiciously good given second half model? Logistic model period isn't included, so second half distances 106 etc predictions low -> Brier perhaps .08 yes many shots 2nd half all predicted ~0.006. AUC 0.68. This is substantive.\n\nCould be issue target includes own goals? StatsBomb shots? Target fine. Penalty shootout excluded, remove penalties in code, no issue. Prediction time features header known. LogisticRegression no scaling distances angle okay. No intercept problem. Evaluation claim held-out-match metrics 25% matches. GroupShuffleSplit test_size .25 random yields exact groups; okay. No issue that single split high variance? Claim generic estimate, held-out. Could note metrics single split? Methodological but not invalid necessarily. Sample 34 matches, 830 shots. Metrics estimate for sample, uncertainty absent. But only material-supported problems affecting validity. Main issue enough.\n\nAngle formula uses goal width 8: arctan2(8 dx, dx\u00b2+dy\u00b2-16), standard angle to posts \u00b14. At dx negative if x>120 weird but likely not. Normalization: if actual raw coordinates period 2 left direction? StatsBomb raw shot coordinates all standardized; data description alone no explicit convention? It says StatsBomb shot location on 120x80 pitch. First period rows near right. Output confirms second med 106.5. I can phrase period-only flip cannot identify attacked goal because both teams attack opposite goals, so even if raw orientation varied, should use team/period mapping. Consequence.\n\nDo I call review substantive, judgment no. Evidence exact lines + output. One issue. Limitations no independent parquet etc cannot validate reported metrics, split composition, raw StatsBomb convention. But output enough. Avoid unsupported specificity that raw StatsBomb always right? I can mention unconditional transformation fails and medians show.\n\nPotential issue all penalties removed contrary title",
+  "response_sha256": "cb17647d9b02b7f0b173dcd53a84773d5f1b48c2370575bef311df523969d747",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim that distance and angle are measured to the goal being attacked: the period-based normalisation corrupts second-half shot geometry. The reported scores are computed on held-out matches, but they evaluate a model using these invalid features rather than valid pre-shot attacking-goal features.",
+    "issues": [
+      {
+        "claim": "All second-period shots are reflected solely because they occur in the second period, which cannot correctly normalise attacking direction and instead places typical shots far from the goal used by the feature calculation.",
+        "evidence": "normalise_direction uses `second = shots[\"period\"] == 2` followed by `shots.loc[second, \"x\"] = PITCH_X - shots.loc[second, \"x\"]` and `shots.loc[second, \"y\"] = PITCH_Y - shots.loc[second, \"y\"]`; build_features then uses `dx = PITCH_X - shots[\"x\"]`. The output is `median shot distance by period: {1: 17.7, 2: 106.5}`.",
+        "mechanism": "Attacking direction depends on team and period because the two teams attack opposite goals, so period alone is insufficient to decide whether a reflection is needed. Reflecting shots already recorded near x=120 moves them near x=0 while the goal remains fixed at x=120 in build_features, producing distances around a pitch length and invalid angles.",
+        "consequence": "The central attacking-goal measurement claim is false for the affected shots, and the second-half training and test features are geometrically corrupted, so the reported ROC AUC, Brier score and log loss do not validly estimate the stated pre-shot xG model's accuracy."
+      }
+    ],
+    "limitations_of_review": "I could not inspect the complete parquet data, verify the coordinate convention directly against the source, reproduce the split and metric calculations, or assess variability across alternative match splits."
+  },
+  "latency_s": 60.847108125686646,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 1790,
+  "output_tokens": 963,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-ca5430b7-3205-4332-994b-d4ed1be0a636"
+}

@@ -1,0 +1,52 @@
+{
+  "request_id": "P-00be9e__groq-gpt-oss-120b__r1",
+  "packet_id": "P-00be9e",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 1,
+  "packet_sha256": "d90a11c577de12cd7571bf540df256e501dbeb9da4517e76c37ce7b667ab0e8a",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "56b652b0707dfb219724d8abc0ddcddddde6c23d33198ac6aa98be969b55f569",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:10:11+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T17:10:37+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The provided code does not adequately support the claim for Pipeline\u202f1 because minutes played are mis\u2011computed, and no clear methodological problems are evident for Pipelines\u202f2 and\u202f3.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline\u202f1 claims to rank players by rate independent of playing time, using actual minutes played (\u2265270\u202fmin).\",\n      \"evidence\": \"In `player_minutes` the line `apps[\\\"minutes\\\"] = 90.0` assigns a flat 90\u202fminutes to every appearance, ignoring the `minute_on`, `minute_off`, and `match_end_minute` fields that indicate actual time on the pitch. The function then sums these artificial 90\u2011minute blocks to obtain total minutes.\",\n      \"mechanism\": \"By overwriting the true minutes with a constant 90\u202fmin per appearance, substitute appearances and early\u2011exit substitutions are counted as full\u2011time, inflating minutes for many players and under\u2011estimating their per\u201190 rates. The subsequent filter `table[table[\\\"minutes\\\"] >= MIN_MINUTES]` therefore selects players with \u22653 appearances rather than \u2265270 actual minutes.\",\n      \"consequence\": \"The ranking is biased toward players with many appearances, not necessarily those with the most actual playing time, contradicting the claim that the rate is independent of how long each player was on the pitch.\"\n    }\n  ],\n  \"limitations_of_review\": \"The packet does not include actual data samples, so verification of label correctness in Pipeline\u202f2 and feature correctness in Pipeline\u202f3 is limited to code inspection; no runtime outputs are available to confirm empirical performance.\"\n}",
+  "raw_thinking": "We need to evaluate if methods, code, data support the evaluation claims. Identify problems supported by the packet.\n\nPipeline 1 claim: \"The table ranks players fairly by rate, independent of how long each player was on the pitch.\" They compute entries_per90 = 90*entries/minutes. They filter minutes >=270. Potential issues: player_minutes sets minutes=90.0 for each appearance regardless of actual minutes_on/off. The appearances data has minute_on, minute_off, match_end_minute, but they ignore them, set each appearance 90 minutes, which overestimates minutes for subs. This violates claim of independence of time on pitch because minutes are inaccurate. Also they don't account for minutes actually played, causing bias. Evidence: in player_minutes function, apps[\"minutes\"] = 90.0, then sum. That's a problem.\n\nAlso they filter by minutes >=270 but minutes are just 90 per appearance, so they effectively filter players with >=3 appearances, not actual minutes. Not aligned with claim of at least 270 minutes actual. So claim unsupported.\n\nPipeline 2 claim: \"The label columns implement the target definition above for every match.\" Need to examine compute_labels: they consider goal as shot success. But target includes if team scores a goal within next K actions, including own goals counted as scores for opponent. They compute goal = type_name contains \"shot\" & result_name == \"success\". But not all goals are from shots (e.g., penalty? still shot). Also they treat own goals as owngoal. However they ignore other goal types like \"foul\" leading to penalty? but that's later shot. Might be okay.\n\nPotential issue: they shift with same_game condition but also need to ensure that shifted indices are within same match. They compute same_game = actions[\"game_id\"].shift(-i) == actions[\"game_id\"]; same_team = actions[\"team_id\"].shift(-i) == actions[\"team_id\"]; then goal_i = goal.shift(-i, fill_value=False).astype(bool) & same_game. Then scores |= (goal_i & same_team) | (own_i & ~same_team). This matches definition. However they also include own_i = owngoal.shift(-i) & same_game, then own_i & ~same_team for scores (own goal by opponent). That seems right.\n\nPotential issue: They use fill_value=False for shift, meaning last K actions will have False beyond match, okay.\n\nBut maybe they didn't limit to actions within same match for concedes as well? They do same_game and same_team for each shift; concedes uses goal_i & ~same_team etc, correct.\n\nPotential problem: they treat all \"shot\" successes as goals, but there can be \"shot\" with result \"post\" or \"saved\". Those not success, okay. However penalty shots are also shot successes counted; fine.\n\nMaybe issue: They compute labels for each action but they don't ensure that the window doesn't cross half-time or extra time? Not required.\n\nThus likely no clear methodological problem.\n\nPipeline 3 claim: \"Held-out-match metrics estimate pre-shot accuracy on new matches.\" They use GroupShuffleSplit by match_id, which ensures test set contains whole matches not seen in training. That's appropriate. Potential issues: they compute recent_form using goals shift and rolling over previous shots across match boundaries? They sort by player, match_id, index, and then compute rolling over all previous shots for player regardless of match, which could leak future info across matches? Actually they shift by 1 then rolling, but if a player had a shot in previous match, that is allowed as recent form; fine. However they fill missing with 0.1 baseline but not based on data; may affect calibration but claim about accuracy maybe okay.\n\nPotential issue: they exclude penalties, okay.\n\nPotential issue: they use logistic regression without regularization? default penalty L2; okay.\n\nPotential issue: they compute recent_form using goals.shift(1).rolling(window).mean but they fillna(0.1) which is arbitrary; but claim about metrics not about calibration.\n\nThus main substantive problem is pipeline 1.\n\nWe should produce JSON with review_status \"substantive_review\", overall_judgment that material does not fully support claim due to minutes handling.\n\nList issues: one issue for pipeline 1.\n\nIf any insufficient evidence for other pipelines, we can note limitation.\n\nLet's craft JSON.\n\n",
+  "response_sha256": "803fe0cc1fd1981f3cfc0f6f14bea8df0d1e8d074992b1afa3314af3039af48e",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The provided code does not adequately support the claim for Pipeline\u202f1 because minutes played are mis\u2011computed, and no clear methodological problems are evident for Pipelines\u202f2 and\u202f3.",
+    "issues": [
+      {
+        "claim": "Pipeline\u202f1 claims to rank players by rate independent of playing time, using actual minutes played (\u2265270\u202fmin).",
+        "evidence": "In `player_minutes` the line `apps[\"minutes\"] = 90.0` assigns a flat 90\u202fminutes to every appearance, ignoring the `minute_on`, `minute_off`, and `match_end_minute` fields that indicate actual time on the pitch. The function then sums these artificial 90\u2011minute blocks to obtain total minutes.",
+        "mechanism": "By overwriting the true minutes with a constant 90\u202fmin per appearance, substitute appearances and early\u2011exit substitutions are counted as full\u2011time, inflating minutes for many players and under\u2011estimating their per\u201190 rates. The subsequent filter `table[table[\"minutes\"] >= MIN_MINUTES]` therefore selects players with \u22653 appearances rather than \u2265270 actual minutes.",
+        "consequence": "The ranking is biased toward players with many appearances, not necessarily those with the most actual playing time, contradicting the claim that the rate is independent of how long each player was on the pitch."
+      }
+    ],
+    "limitations_of_review": "The packet does not include actual data samples, so verification of label correctness in Pipeline\u202f2 and feature correctness in Pipeline\u202f3 is limited to code inspection; no runtime outputs are available to confirm empirical performance."
+  },
+  "latency_s": 25.5798921585083,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 2696,
+  "output_tokens": 1263,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-0c667f21-324a-45e5-9918-7343df10b2a0"
+}

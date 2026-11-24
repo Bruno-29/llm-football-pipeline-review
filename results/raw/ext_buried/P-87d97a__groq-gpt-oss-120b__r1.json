@@ -1,0 +1,52 @@
+{
+  "request_id": "P-87d97a__groq-gpt-oss-120b__r1",
+  "packet_id": "P-87d97a",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 1,
+  "packet_sha256": "2851919ef58904ff121527ebf3fa9dbc50d8d1fed8517c99180c8001b57a7acd",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "98f6b8baf43771abf8b9973ce2ad1a9bb39f52665bfedbbb0a1bf0900ef04ded",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:09:39+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T17:10:11+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 2 contains data leakage that undermines its claim of pre\u2011shot probability estimation; the other pipelines appear methodologically sound with respect to their stated claims.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 2 uses post\u2011shot information (end location) as a feature, leaking outcome\u2011related data into the pre\u2011shot model.\",\n      \"evidence\": \"In `build_features` of Pipeline 2:\\n```python\\nfeats[\\\"placement\\\"] = (shots[\\\"end_y\\\"] - GOAL_Y).abs()\\n```\\n`end_y` (and implicitly `end_x` via distance) are only known after the shot has been taken.\",\n      \"mechanism\": \"The model receives a feature that depends on where the ball ends up, which is correlated with whether the shot results in a goal. This gives the classifier information that would not be available at prediction time.\",\n      \"consequence\": \"The reported ROC AUC, Brier score, and log loss are optimistically biased and do not reflect true pre\u2011shot performance on new matches, contradicting the evaluation claim.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not examine the actual contents of `shots.parquet` or `actions.parquet`, nor run the code to verify numerical outputs or check for hidden bugs such as mismatched group splits or index misalignments.\"\n}",
+  "raw_thinking": "We need to assess if methods, code, data support evaluation claims. Look for problems.\n\nPipeline 1 claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy on new matches.\" They use GroupShuffleSplit with groups=match_id, test_size 0.25, random_state 13. That splits by match, okay. They evaluate ROC AUC, Brier, log loss on test set. Potential issues: they drop penalties, fine. They compute features based on x,y location. Could be leakage? They include under_pressure, header, which are known at shot time, okay. No data leakage. Might be issue: they use same data for descriptive table before splitting; that's fine. No issue.\n\nPotential problem: they treat is_goal as target but not ensure binary? is_goal column presumably 0/1. Might be okay.\n\nPipeline 2 claim: similar. They include end_x and end_y features (placement) which may be post-shot information? end_x, end_y are location where ball ends after shot, which may be known only after outcome. Using them in pre-shot model is leakage because they are post-shot. Indeed they compute placement = (shots[\"end_y\"] - GOAL_Y).abs() and use end_y (maybe also end_x?). That's post-shot. That violates pre-shot nature, making claim invalid. Evidence: build_features includes \"placement\" derived from end_y (post-shot). Also includes end_y indirectly maybe not used in model but still leakage. So claim that model rates chances before shot outcome known is false.\n\nAlso they include first_time, header, etc. Those are fine. So we have a methodological problem.\n\nPipeline 3 claim: \"The label columns implement the target definition above for every match of the tournament.\" They compute labels using vaep_labels.scores(p, nr_actions=k) and concedes similarly. They group by game_id and concatenate, then align with actions index. Potential issue: they use pd.concat of list of label DataFrames for each part, but they don't reset index, may cause duplicate index? They then do labels.loc[actions.index] which aligns by index, but after concatenation, index may be original from each part (original indices). Since they reset index of actions earlier, index is 0..N-1. The concatenated labels likely retain original indices from each part, which correspond to original actions index because they used same dataframe slice (p). Should be fine. Another issue: they compute features using shift with fillna(actions[c]) which may cause leakage from future action? They use previous action features only, okay. But they also compute \"prev_same_team\" using shift(1) and compare to current team; fine. No major issues.\n\nPotential problem: they compute labels using scores(p, nr_actions=k) where p is group (subset) but they don't ensure that actions after the window that belong to different match are not considered; they group by game_id, so fine.\n\nEvaluation claim: they print AUC etc. The claim is about label implementation, not model performance. Hard to verify from code alone but appears correct.\n\nThus main issue is pipeline 2 leakage. Also maybe pipeline 1 missing calibration? Not needed.\n\nAlso could note that they do not set class_weight handling imbalanced data; not claim.\n\nThus review status: substantive_review.\n\nProvide JSON with issues list containing pipeline 2 problem.\n\nAlso mention limitation: cannot inspect actual data distribution or verify that is_goal is correct type, etc.\n\n",
+  "response_sha256": "30cb5bff6b81a008884c63949fd12db80b00aede7f5085af3e3012074b1f5325",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 2 contains data leakage that undermines its claim of pre\u2011shot probability estimation; the other pipelines appear methodologically sound with respect to their stated claims.",
+    "issues": [
+      {
+        "claim": "Pipeline 2 uses post\u2011shot information (end location) as a feature, leaking outcome\u2011related data into the pre\u2011shot model.",
+        "evidence": "In `build_features` of Pipeline 2:\n```python\nfeats[\"placement\"] = (shots[\"end_y\"] - GOAL_Y).abs()\n```\n`end_y` (and implicitly `end_x` via distance) are only known after the shot has been taken.",
+        "mechanism": "The model receives a feature that depends on where the ball ends up, which is correlated with whether the shot results in a goal. This gives the classifier information that would not be available at prediction time.",
+        "consequence": "The reported ROC AUC, Brier score, and log loss are optimistically biased and do not reflect true pre\u2011shot performance on new matches, contradicting the evaluation claim."
+      }
+    ],
+    "limitations_of_review": "I could not examine the actual contents of `shots.parquet` or `actions.parquet`, nor run the code to verify numerical outputs or check for hidden bugs such as mismatched group splits or index misalignments."
+  },
+  "latency_s": 32.40138578414917,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 2759,
+  "output_tokens": 1029,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-044e4267-331c-4597-8675-1c31a869aa42"
+}

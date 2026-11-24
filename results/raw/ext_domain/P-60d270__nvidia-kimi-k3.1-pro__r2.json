@@ -1,0 +1,57 @@
+{
+  "request_id": "P-60d270__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-60d270",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "fe2a8c4b710d8e6695ef63b71462652f3e8f8f74c796611ef29127435c36e270",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "4c649a8a3a19377b91e13afb1c8c9cc48d2ec078e4a28c7f827488a7e6ab0dbf",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T18:23:21+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:25:22+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The code correctly calculates the stated descriptive per-90 rate for qualified players, and the displayed values are arithmetically consistent. However, the material does not support the stronger claim that the ranking is fair or independent of playing time, because low-minute players are ranked by noisy raw rates without uncertainty or shrinkage.\",\n  \"issues\": [\n    {\n      \"claim\": \"Normalising by minutes does not make the ranking independent of playing time because players with very different exposure are compared without accounting for rate uncertainty.\",\n      \"evidence\": \"The pipeline uses `table[\\\"entries_per90\\\"] = 90.0 * table[\\\"entries\\\"] / table[\\\"minutes\\\"]`, filters only with `table[\\\"minutes\\\"] >= MIN_MINUTES`, and sorts directly on `entries_per90`. The top three players have only 287, 283, and 303 minutes, versus a reported qualified-player median of 335.0 minutes; another top-ten player has 647 minutes and another 732 minutes.\",\n      \"mechanism\": \"A count rate estimated from roughly 270\u2013300 minutes has greater sampling variability than one estimated from 600\u2013700 minutes. Directly sorting the raw rates gives no confidence intervals, minimum exposure beyond 270 minutes, empirical-Bayes shrinkage, or other adjustment for this unequal precision.\",\n      \"consequence\": \"Small samples can move players substantially up or down the scouting shortlist, so the output supports a descriptive ranking of observed rates but not the claim of a fair, playing-time-independent player ranking.\"\n    }\n  ],\n  \"limitations_of_review\": \"The raw parquet files were not available, so I could not verify appearance durations, coordinate conversion, duplicate actions, player identifiers, or whether every counted action occurred while the player was on the pitch. I also could not independently reproduce the full output beyond checking the displayed rate arithmetic.\"\n}",
+  "raw_thinking": "I'll review packet and output JSON only. Should identify issues supported. Main claim fair by rate independent of time on pitch. Per90 normalization arithmetically accounts exposure but ranking at min270 remains noisy for low minutes; top minutes 287 283 303 vs median 335. Could issue no uncertainty, no shrinkage, so not independent reliability. Exact 27/287=8.466, etc. Strong.\n\nMinutes calculation minute_off-minute_on: appearances starter rows minute_off95 match_end95. Actual 95 nominal minutes includes stoppage; StatsBomb minute_off may be off etc. One appearance per match. Could starters full match correctly. Match actual durations varying and per90 is nominal minutes, fair? Claim independent how long. Potential double counting players? No.\n\nDefinition target \"successful actions starting before and ending inside final third\", code start<70 end>=70. Field 105 length final third starts70. Coordinates StatsBomb SPADL normalized left to right. Yes.\n\nActions with NaN player_id? groupby excludes, reindex 0; okay. Entries only counted for appearances. No obvious join issue: game_id vs match_id irrelevant because group by player.\n\nDuplicate actions all concatenated kickoff no dedup; cannot claim duplicates.\n\n\"successful actions starting before and ending inside final third\" end_x >=70 includes beyond 105? no.\n\nFinal third per90 code fine. \"successful actions\" includes all action types, e.g. dribble pass. Fine.\n\nRate fairness: small denominators 270 threshold. Counts have sampling variability. Claim overstates. Also exposure time derived appearance records not verifying action filtering to on-pitch: groupby all successful actions across tournament independent of whether actions within player's actual minutes. If data consistency assumed, no issue.\n\nPlayer minutes may undercount if minute_off missing for starters? rows all. No output enough.\n\nCould point out that \"independent of how long ... pitch\" per90 mathematically normalization but not statistical fairness. I should report one issue. Perhaps second: match_end_minute unused, off-on difference for starters 0-95, okay. If minute_off for substitution records etc, okay.\n\nOutput internal arithmetic check: 287 etc all correct. median335 plausible. 1995 appearances and230.\n\nI should overall say pipeline computes stated per90 correctly, but evidence doesn't support strong fair independent duration ranking. Review limitations no raw files, no uncertainty tests etc. Must ensure issue not just generic. Good.",
+  "response_sha256": "bf4ead49a3d0d9074ab1486faeb8031340de7798f4752be3c3d2276843c55b73",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The code correctly calculates the stated descriptive per-90 rate for qualified players, and the displayed values are arithmetically consistent. However, the material does not support the stronger claim that the ranking is fair or independent of playing time, because low-minute players are ranked by noisy raw rates without uncertainty or shrinkage.",
+    "issues": [
+      {
+        "claim": "Normalising by minutes does not make the ranking independent of playing time because players with very different exposure are compared without accounting for rate uncertainty.",
+        "evidence": "The pipeline uses `table[\"entries_per90\"] = 90.0 * table[\"entries\"] / table[\"minutes\"]`, filters only with `table[\"minutes\"] >= MIN_MINUTES`, and sorts directly on `entries_per90`. The top three players have only 287, 283, and 303 minutes, versus a reported qualified-player median of 335.0 minutes; another top-ten player has 647 minutes and another 732 minutes.",
+        "mechanism": "A count rate estimated from roughly 270\u2013300 minutes has greater sampling variability than one estimated from 600\u2013700 minutes. Directly sorting the raw rates gives no confidence intervals, minimum exposure beyond 270 minutes, empirical-Bayes shrinkage, or other adjustment for this unequal precision.",
+        "consequence": "Small samples can move players substantially up or down the scouting shortlist, so the output supports a descriptive ranking of observed rates but not the claim of a fair, playing-time-independent player ranking."
+      }
+    ],
+    "limitations_of_review": "The raw parquet files were not available, so I could not verify appearance durations, coordinate conversion, duplicate actions, player identifiers, or whether every counted action occurred while the player was on the pitch. I also could not independently reproduce the full output beyond checking the displayed rate arithmetic."
+  },
+  "latency_s": 121.59482860565186,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 1934,
+  "output_tokens": 915,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-d8694648-51e9-4cb0-aa7b-5ab900ac3f64"
+}

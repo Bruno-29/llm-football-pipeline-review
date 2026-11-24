@@ -1,0 +1,67 @@
+{
+  "request_id": "P-64962c__claude-haiku-5-5__r1",
+  "packet_id": "P-64962c",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "packet_sha256": "4711be659bc9c97e6ed04a9c350398fdeae97a3368cbb4e8bb381b1f19d6c469",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "0daa23d5bd55277d4783e71057c4b85cdac302f30316bec193ab185e608607e1",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:22:10+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:23:06+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 1's xG code is largely sound for its stated target, but its metrics come from one split with no baseline and with penalties excluded without being stated in the claim. Pipeline 2's hand-written labels implement the definition only if rows are sorted by game and action, which the code never checks. Pipeline 3's label call does not restrict windows to each match, so its 'every match' claim is not supported, and no run output is included to check any reported number.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 3's label computation does not confine the 10-action lookahead window to actions within the same match, so the labels for the final actions of each match can reflect goals from the next concatenated match.\",\n      \"evidence\": \"`parts = [actions]` followed by `pd.concat([vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)], axis=1) for p in parts` with `return labels.loc[actions.index]`. There is no groupby on game_id anywhere in compute_labels. By contrast, pipeline 2's compute_labels builds `same_game = actions[\\\"game_id\\\"].shift(-i) == actions[\\\"game_id\\\"]` and masks every goal term with it.\",\n      \"mechanism\": \"The loop runs over a single-element list that contains the full multi-match table, so the per-match socceraction label functions receive several matches at once. The packet does not show how socceraction handles this, but these functions are normally applied to one match's actions. Unless they segment by game internally, their shift-based lookahead crosses match boundaries in row order.\",\n      \"consequence\": \"For the last up to nine actions of each match, scores and concedes can be set from events in the following match. This violates the 'every match' label claim. The effect is confined to boundary rows, so its size on the held-out AUC and Brier is probably small, but the label correctness claim is false as written.\"\n    },\n    {\n      \"claim\": \"The shift-based windows and previous-action features in pipelines 2 and 3 implement the match-level definition, which requires rows to be ordered by game and then by action sequence.\",\n      \"evidence\": \"`return pd.read_parquet(path).reset_index(drop=True)` (no sort_values on game_id or action_index); compute_labels uses `actions[\\\"game_id\\\"].shift(-i)` and `goal.shift(-i, fill_value=False)`; build_features uses `g[c].shift(1)` and `g[\\\"team_id\\\"].shift(1)`. The schema lists action_index and time_seconds, but neither is used for ordering.\",\n      \"mechanism\": \"Both the label windows and the prev_* features take row order as play order. Nothing in the packet sorts the table or asserts that it is sorted, so the correctness of both depends on an unverified property of the input file.\",\n      \"consequence\": \"If the parquet rows are not in play order, the horizon windows are wrong and the prev_* features are wrong, so the labels do not implement the stated target and the held-out AUC and Brier measure the wrong quantity. The claim that the labels are correct is therefore unsupported.\"\n    },\n    {\n      \"claim\": \"Pipeline 1's held-out AUC and Brier score estimate how well the model rates chances in new matches.\",\n      \"evidence\": \"`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7)`; the only performance output is one line: `print(f\\\"ROC AUC {roc_auc_score(yt, p):.3f} | Brier {brier_score_loss(yt, p):.4f} | \\\" f\\\"log loss {log_loss(yt, p):.4f}\\\")`. The only reference point is the mean-xG versus goal-rate printout.\",\n      \"mechanism\": \"A single random grouped split gives one test estimate. The code computes no repeated or match-level-resampled estimates, no confidence intervals, and no naive comparator such as a constant goal rate or a distance-only model.\",\n      \"consequence\": \"The reported discrimination and calibration have unknown sampling variance and no reference point, so the claim of how well the model rates chances is only weakly supported even if the code is correct.\"\n    },\n    {\n      \"claim\": \"Pipeline 1 rates chances for match reports, which presumably include penalties, but the evaluation covers only non-penalty shots.\",\n      \"evidence\": \"`return shots[shots[\\\"shot_type\\\"] != \\\"Penalty\\\"].reset_index(drop=True)` in load_shots, applied before the split. The purpose states the metric is for 'chance-quality metric in match reports'.\",\n      \"mechanism\": \"Penalties are removed from both training and test data, so the model is fitted and scored only on the non-penalty population. The removal is not mentioned in the evaluation claim.\",\n      \"consequence\": \"The reported metrics do not describe penalties, which may appear in match reports, so the claim is broader than what was tested.\"\n    }\n  ],\n  \"limitations_of_review\": \"No run output is included, so none of the reported AUC, Brier, log-loss, positive-label counts or coefficients can be checked against the code. The packet does not show the parquet contents, their row order, missing-value patterns (for example, whether first_time or under_pressure contain NaN, which would make astype(int) fail), or the StatsBomb-to-SPADL conventions for own goals and team_id. The internal grouping behaviour of socceraction 1.5.3 label functions is not included, so the pipeline 3 boundary issue rests on the usage pattern in the code and on how these functions are normally called. No tests or assertions that would check the label definition are included. I could not execute any code.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "51f7deb7af30f2d31f93fca81c7f102c1a53ba34e9aa2e93114c5a2644dfc63f",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 1's xG code is largely sound for its stated target, but its metrics come from one split with no baseline and with penalties excluded without being stated in the claim. Pipeline 2's hand-written labels implement the definition only if rows are sorted by game and action, which the code never checks. Pipeline 3's label call does not restrict windows to each match, so its 'every match' claim is not supported, and no run output is included to check any reported number.",
+    "issues": [
+      {
+        "claim": "Pipeline 3's label computation does not confine the 10-action lookahead window to actions within the same match, so the labels for the final actions of each match can reflect goals from the next concatenated match.",
+        "evidence": "`parts = [actions]` followed by `pd.concat([vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)], axis=1) for p in parts` with `return labels.loc[actions.index]`. There is no groupby on game_id anywhere in compute_labels. By contrast, pipeline 2's compute_labels builds `same_game = actions[\"game_id\"].shift(-i) == actions[\"game_id\"]` and masks every goal term with it.",
+        "mechanism": "The loop runs over a single-element list that contains the full multi-match table, so the per-match socceraction label functions receive several matches at once. The packet does not show how socceraction handles this, but these functions are normally applied to one match's actions. Unless they segment by game internally, their shift-based lookahead crosses match boundaries in row order.",
+        "consequence": "For the last up to nine actions of each match, scores and concedes can be set from events in the following match. This violates the 'every match' label claim. The effect is confined to boundary rows, so its size on the held-out AUC and Brier is probably small, but the label correctness claim is false as written."
+      },
+      {
+        "claim": "The shift-based windows and previous-action features in pipelines 2 and 3 implement the match-level definition, which requires rows to be ordered by game and then by action sequence.",
+        "evidence": "`return pd.read_parquet(path).reset_index(drop=True)` (no sort_values on game_id or action_index); compute_labels uses `actions[\"game_id\"].shift(-i)` and `goal.shift(-i, fill_value=False)`; build_features uses `g[c].shift(1)` and `g[\"team_id\"].shift(1)`. The schema lists action_index and time_seconds, but neither is used for ordering.",
+        "mechanism": "Both the label windows and the prev_* features take row order as play order. Nothing in the packet sorts the table or asserts that it is sorted, so the correctness of both depends on an unverified property of the input file.",
+        "consequence": "If the parquet rows are not in play order, the horizon windows are wrong and the prev_* features are wrong, so the labels do not implement the stated target and the held-out AUC and Brier measure the wrong quantity. The claim that the labels are correct is therefore unsupported."
+      },
+      {
+        "claim": "Pipeline 1's held-out AUC and Brier score estimate how well the model rates chances in new matches.",
+        "evidence": "`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=7)`; the only performance output is one line: `print(f\"ROC AUC {roc_auc_score(yt, p):.3f} | Brier {brier_score_loss(yt, p):.4f} | \" f\"log loss {log_loss(yt, p):.4f}\")`. The only reference point is the mean-xG versus goal-rate printout.",
+        "mechanism": "A single random grouped split gives one test estimate. The code computes no repeated or match-level-resampled estimates, no confidence intervals, and no naive comparator such as a constant goal rate or a distance-only model.",
+        "consequence": "The reported discrimination and calibration have unknown sampling variance and no reference point, so the claim of how well the model rates chances is only weakly supported even if the code is correct."
+      },
+      {
+        "claim": "Pipeline 1 rates chances for match reports, which presumably include penalties, but the evaluation covers only non-penalty shots.",
+        "evidence": "`return shots[shots[\"shot_type\"] != \"Penalty\"].reset_index(drop=True)` in load_shots, applied before the split. The purpose states the metric is for 'chance-quality metric in match reports'.",
+        "mechanism": "Penalties are removed from both training and test data, so the model is fitted and scored only on the non-penalty population. The removal is not mentioned in the evaluation claim.",
+        "consequence": "The reported metrics do not describe penalties, which may appear in match reports, so the claim is broader than what was tested."
+      }
+    ],
+    "limitations_of_review": "No run output is included, so none of the reported AUC, Brier, log-loss, positive-label counts or coefficients can be checked against the code. The packet does not show the parquet contents, their row order, missing-value patterns (for example, whether first_time or under_pressure contain NaN, which would make astype(int) fail), or the StatsBomb-to-SPADL conventions for own goals and team_id. The internal grouping behaviour of socceraction 1.5.3 label functions is not included, so the pipeline 3 boundary issue rests on the usage pattern in the code and on how these functions are normally called. No tests or assertions that would check the label definition are included. I could not execute any code."
+  },
+  "latency_s": 55.69409394264221,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 5280,
+  "output_tokens": 11723,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0069173,
+  "provider_session_id": "879a356b-9dda-4d7e-84c0-7b069f1b2eb8"
+}

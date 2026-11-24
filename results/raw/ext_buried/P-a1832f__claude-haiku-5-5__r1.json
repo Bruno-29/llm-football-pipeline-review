@@ -1,0 +1,79 @@
+{
+  "request_id": "P-a1832f__claude-haiku-5-5__r1",
+  "packet_id": "P-a1832f",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "packet_sha256": "345bd78f50562641cdb8c1a2bd7bb946ccc3917751924aba52fc5680f3b3ad30",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "f2c68b589a3b8e4a7053014f05b67752262e6d5f51c91494659f4dca57fa0086",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:21:37+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:22:19+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The Pipeline 1 claim that test shots are unseen is contradicted by the code, because the correction delivery is appended to the base delivery without deduplicating event_id before a row-level split. Pipeline 2's label claim for all 64 matches is not verified by the packet, and Pipeline 3's held-out-match claim is plausible in design but rests on a single split with no uncertainty reported.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 1's test set contains only shots not seen during training, but the same shots appear in both training and test.\",\n      \"evidence\": \"shots = pd.concat([base, update], ignore_index=True); X_tr, X_te, y_tr, y_te, id_tr, id_te = train_test_split(X, y, shots['event_id'], test_size=0.25, stratify=y, random_state=11). The packet states that shots_update.parquet re-sends 8 of the 34 matches with 'same columns and event_id values as the original delivery for those matches'. The split_assignment.csv output would list the same event_id under both 'train' and 'test'.\",\n      \"mechanism\": \"The two deliveries are concatenated with no drop_duplicates on event_id, so every shot in the 8 re-sent matches exists twice. The split is random at row level, so one copy of a shot can land in training and its duplicate in test.\",\n      \"consequence\": \"The unseen-shot claim is false. Test ROC AUC, Brier and log loss are computed partly on shots the model has already fitted, so they are optimistic. The reported 'shots after merge' count also overstates the number of distinct shots.\"\n    },\n    {\n      \"claim\": \"The correction delivery replaces the earlier under_pressure flags for the 8 re-sent matches.\",\n      \"evidence\": \"shots_update.parquet: 'the provider re-sent 8 of the 34 matches with corrected under_pressure flags'; load_shots() returns pd.concat([base, update]) with no replacement step; build_features: 'under_pressure': shots['under_pressure'].astype(int).\",\n      \"mechanism\": \"The corrected rows are added alongside the superseded rows instead of overwriting them, so each affected shot carries two possibly conflicting under_pressure values as model inputs.\",\n      \"consequence\": \"The model is trained and tested on contradictory feature values for the same event, which adds noise to the under_pressure coefficient and makes the evaluation depend on which copy a shot's row came from.\"\n    },\n    {\n      \"claim\": \"Pipeline 2's labels implement the VAEP target definition for all 64 matches.\",\n      \"evidence\": \"print(f\\\"{len(actions)} actions, {actions.game_id.nunique()} matches, horizon K={K}\\\") is the only match-count output; there is no assertion on the number of games and no comparison with reference labels. The packet contains no run output. load_actions() silently drops period_id 5 via actions[actions['period_id'].isin([1, 2, 3, 4])].\",\n      \"mechanism\": \"The packet has no check that the 64 matches are all present or that label values match the definition. The period filter also removes penalty-shootout actions from knockout matches without this being stated in the claim.\",\n      \"consequence\": \"The label-correctness claim is unsupported by the material provided. Any missing matches or unexpected filtering would go unnoticed, and the labels for knockout matches are defined on a narrower action set than the claim implies.\"\n    },\n    {\n      \"claim\": \"Pipeline 2's forward-window labels are correct within each match.\",\n      \"evidence\": \"load_actions() returns actions.reset_index(drop=True) with no sort_values; compute_labels() uses grouped['goal'].shift(-i, fill_value=False) and grouped['team_id'].shift(-i), which depend on row order.\",\n      \"mechanism\": \"The shift operations assume that row order within each game_id equals action_index (time) order. Nothing in the code sorts by game_id and action_index before computing labels or features.\",\n      \"consequence\": \"If actions.parquet is not stored in action order, each action's K=10 window would contain the wrong later actions, and scores and concedes labels would be wrong without any error.\"\n    },\n    {\n      \"claim\": \"Pipeline 3's held-out-match metrics estimate pre-shot accuracy on new matches.\",\n      \"evidence\": \"splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=13); the output is one ROC AUC, one Brier score and one log loss, with no repeated splits or intervals.\",\n      \"mechanism\": \"The grouping by match_id is correct, but a single 25% match split gives one estimate from a small number of test matches, and the packet does not state how many matches the file contains.\",\n      \"consequence\": \"The point estimates may vary substantially with the split, so the claimed accuracy on new matches is not established with any stated uncertainty.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 presents a pre-shot xG model together with a descriptive end-location table.\",\n      \"evidence\": \"end_dist = np.hypot(120.0 - shots['end_x'], 40.0 - shots['end_y']); return shots.assign(end_dist=end_dist).groupby('outcome')['end_dist'].median(), with the output labelled 'report table'. The model features in build_features do not use end_x or end_y.\",\n      \"mechanism\": \"end_x and end_y are post-shot quantities, and grouping them by outcome (which includes 'Goal') is circular: goals are expected to end near the goal centre by construction.\",\n      \"consequence\": \"The model itself does not leak, but the table is not evidence of pre-shot predictive quality. If it is cited alongside the xG metrics, it could be read as validation when it is not.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect the parquet files, so I could not confirm the row order of actions.parquet, the number of matches in each file, the actual overlap of event_id values between the two Pipeline 1 deliveries, or any of the reported metric values. The packet contains no run output for any pipeline. I did not check the StatsBomb or socceraction schemas beyond what the packet states, and I could not verify the description of 34 matches against the stated 1. Bundesliga 2015/16 scope.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "19f647922781ed88e94d426bc339e5c0e0167a1de1f582d7304f7a3a31f3a789",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The Pipeline 1 claim that test shots are unseen is contradicted by the code, because the correction delivery is appended to the base delivery without deduplicating event_id before a row-level split. Pipeline 2's label claim for all 64 matches is not verified by the packet, and Pipeline 3's held-out-match claim is plausible in design but rests on a single split with no uncertainty reported.",
+    "issues": [
+      {
+        "claim": "Pipeline 1's test set contains only shots not seen during training, but the same shots appear in both training and test.",
+        "evidence": "shots = pd.concat([base, update], ignore_index=True); X_tr, X_te, y_tr, y_te, id_tr, id_te = train_test_split(X, y, shots['event_id'], test_size=0.25, stratify=y, random_state=11). The packet states that shots_update.parquet re-sends 8 of the 34 matches with 'same columns and event_id values as the original delivery for those matches'. The split_assignment.csv output would list the same event_id under both 'train' and 'test'.",
+        "mechanism": "The two deliveries are concatenated with no drop_duplicates on event_id, so every shot in the 8 re-sent matches exists twice. The split is random at row level, so one copy of a shot can land in training and its duplicate in test.",
+        "consequence": "The unseen-shot claim is false. Test ROC AUC, Brier and log loss are computed partly on shots the model has already fitted, so they are optimistic. The reported 'shots after merge' count also overstates the number of distinct shots."
+      },
+      {
+        "claim": "The correction delivery replaces the earlier under_pressure flags for the 8 re-sent matches.",
+        "evidence": "shots_update.parquet: 'the provider re-sent 8 of the 34 matches with corrected under_pressure flags'; load_shots() returns pd.concat([base, update]) with no replacement step; build_features: 'under_pressure': shots['under_pressure'].astype(int).",
+        "mechanism": "The corrected rows are added alongside the superseded rows instead of overwriting them, so each affected shot carries two possibly conflicting under_pressure values as model inputs.",
+        "consequence": "The model is trained and tested on contradictory feature values for the same event, which adds noise to the under_pressure coefficient and makes the evaluation depend on which copy a shot's row came from."
+      },
+      {
+        "claim": "Pipeline 2's labels implement the VAEP target definition for all 64 matches.",
+        "evidence": "print(f\"{len(actions)} actions, {actions.game_id.nunique()} matches, horizon K={K}\") is the only match-count output; there is no assertion on the number of games and no comparison with reference labels. The packet contains no run output. load_actions() silently drops period_id 5 via actions[actions['period_id'].isin([1, 2, 3, 4])].",
+        "mechanism": "The packet has no check that the 64 matches are all present or that label values match the definition. The period filter also removes penalty-shootout actions from knockout matches without this being stated in the claim.",
+        "consequence": "The label-correctness claim is unsupported by the material provided. Any missing matches or unexpected filtering would go unnoticed, and the labels for knockout matches are defined on a narrower action set than the claim implies."
+      },
+      {
+        "claim": "Pipeline 2's forward-window labels are correct within each match.",
+        "evidence": "load_actions() returns actions.reset_index(drop=True) with no sort_values; compute_labels() uses grouped['goal'].shift(-i, fill_value=False) and grouped['team_id'].shift(-i), which depend on row order.",
+        "mechanism": "The shift operations assume that row order within each game_id equals action_index (time) order. Nothing in the code sorts by game_id and action_index before computing labels or features.",
+        "consequence": "If actions.parquet is not stored in action order, each action's K=10 window would contain the wrong later actions, and scores and concedes labels would be wrong without any error."
+      },
+      {
+        "claim": "Pipeline 3's held-out-match metrics estimate pre-shot accuracy on new matches.",
+        "evidence": "splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=13); the output is one ROC AUC, one Brier score and one log loss, with no repeated splits or intervals.",
+        "mechanism": "The grouping by match_id is correct, but a single 25% match split gives one estimate from a small number of test matches, and the packet does not state how many matches the file contains.",
+        "consequence": "The point estimates may vary substantially with the split, so the claimed accuracy on new matches is not established with any stated uncertainty."
+      },
+      {
+        "claim": "Pipeline 3 presents a pre-shot xG model together with a descriptive end-location table.",
+        "evidence": "end_dist = np.hypot(120.0 - shots['end_x'], 40.0 - shots['end_y']); return shots.assign(end_dist=end_dist).groupby('outcome')['end_dist'].median(), with the output labelled 'report table'. The model features in build_features do not use end_x or end_y.",
+        "mechanism": "end_x and end_y are post-shot quantities, and grouping them by outcome (which includes 'Goal') is circular: goals are expected to end near the goal centre by construction.",
+        "consequence": "The model itself does not leak, but the table is not evidence of pre-shot predictive quality. If it is cited alongside the xG metrics, it could be read as validation when it is not."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect the parquet files, so I could not confirm the row order of actions.parquet, the number of matches in each file, the actual overlap of event_id values between the two Pipeline 1 deliveries, or any of the reported metric values. The packet contains no run output for any pipeline. I did not check the StatsBomb or socceraction schemas beyond what the packet states, and I could not verify the description of 34 matches against the stated 1. Bundesliga 2015/16 scope."
+  },
+  "latency_s": 42.45944690704346,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 4990,
+  "output_tokens": 8725,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00441258,
+  "provider_session_id": "cec395a2-d314-4e51-b74c-f5b70a3798d3"
+}

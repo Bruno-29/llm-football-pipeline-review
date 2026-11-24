@@ -1,0 +1,57 @@
+{
+  "request_id": "P-55f7fa__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-55f7fa",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "c0fdade20917c39492b9056993404f3d9b29e96a7f4ff15c5b24a9a404909141",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "d206bffb58c45fe49617a282a471226ea100006309649f3c7805c8e8bed35927",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T18:19:54+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T18:21:18+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim that distance and angle are measured to the goal being attacked: the second-half transformation reverses the goal reference and corrupts those features. Consequently, the reported metrics evaluate this misspecified feature pipeline rather than the stated playing-direction-normalised xG model.\",\n  \"issues\": [\n    {\n      \"claim\": \"The second-half coordinate reflection makes distance and angle use the opposite goal reference from first-half shots.\",\n      \"evidence\": \"normalise_direction applies `shots.loc[second, \\\"x\\\"] = PITCH_X - shots.loc[second, \\\"x\\\"]` and `shots.loc[second, \\\"y\\\"] = PITCH_Y - shots.loc[second, \\\"y\\\"]`, while build_features always uses `dx = PITCH_X - shots[\\\"x\\\"]`; the output shows `median shot distance by period: {1: 17.7, 2: 106.5}`.\",\n      \"mechanism\": \"After reflection, second-period dx equals the original x coordinate, whereas first-period dx equals 120 minus the original x. Thus the two periods measure geometry toward opposite ends, and the y reflection also changes the angle calculation; the 106.5 median second-period distance directly demonstrates the implausible resulting geometry.\",\n      \"consequence\": \"Distance and angle are not consistently measured to the attacked goal, so second-half training and test features are corrupted and the held-out-match metrics do not estimate accuracy for the claimed model.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not inspect the complete parquet data, verify the raw coordinate convention independently, reproduce the metrics, or check model convergence and split-specific variability.\"\n}",
+  "raw_thinking": "I'll analyze the packet thoroughly to identify issues. Required: one JSON only. Key obvious direction normalization wrong. StatsBomb coordinates always attacking direction left to right? StatsBomb shot locations typically standardized to attacking left to right, coordinates x max 120. Their second half flip produces x near 0 leading distance 106.5. Claim distance angle to attacked goal invalid. Must note the data issue: the median output is evidence. Even if raw not normalized? Given first rows and StatsBomb convention. Packet explicit x y StatsBomb shot location on 120x80, and median huge. Teams switching ends actual coordinates already normalized event data. Also features only x y normalized, endpoints not relevant. Angle formula arctan2(8dx, dx\u00b2+dy\u00b2-16) standard visible goal angle yes after correct coordinate. Problem test sample 25% matches held out single random split, no uncertainty but metrics computed. Excluding penalties: study says pre-shot xG StatsBomb shots perhaps all except shootouts, load excludes penalty but no issue. Logistic regression unscaled could convergence? max_iter 2000 no warning. Results are consistent perhaps Brier/log loss suspiciously good given AUC .682 and goal base rate 0.09. Log loss .308 plausible, Brier .0855. Could be okay. Check target leakage? None. Pre-shot body_part known at shot struck yes. Prediction instant body part okay. Held-out matches by group correct. Calibration claim \"pre-shot accuracy\" metrics estimate yes but normalization invalid means not to goal. Could output severe. Could note all second-period features corrupt while training/testing same distribution, so metrics estimate performance of corrupted model, not intended. First period 17.7 plausible. Second 106.5 due flip. Distances beyond pitch diagonal etc. Evidence exact lines.\n\nPotential issue with shot location own half? StatsBomb standard. I should support solely with the packet. Claim playing direction normalization wrong supported by output. Could mention coordinate reflection x'=120-x makes dx=120-x'=x, so second period distance to x=0 original coordinate, while first period to x=120. Inconsistent goal reference. Angle too. Consequence invalid geometric features and evaluation claim, no reliable reported metrics as intended model. Overall one issue enough. Is any methodological issue regarding held-out metrics accuracy estimate and single split? It is indeed a single 25% group split; valid but noisy. No need. Could mention no validation calibration or confidence not fatal. Don't overreach.\n\nReview limitations couldn't verify raw parquet full, no convergence output etc",
+  "response_sha256": "4d0f96fca71deb1df66d52c53628c8263d9188a110e3f3c5bc4df7a426bfefbb",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim that distance and angle are measured to the goal being attacked: the second-half transformation reverses the goal reference and corrupts those features. Consequently, the reported metrics evaluate this misspecified feature pipeline rather than the stated playing-direction-normalised xG model.",
+    "issues": [
+      {
+        "claim": "The second-half coordinate reflection makes distance and angle use the opposite goal reference from first-half shots.",
+        "evidence": "normalise_direction applies `shots.loc[second, \"x\"] = PITCH_X - shots.loc[second, \"x\"]` and `shots.loc[second, \"y\"] = PITCH_Y - shots.loc[second, \"y\"]`, while build_features always uses `dx = PITCH_X - shots[\"x\"]`; the output shows `median shot distance by period: {1: 17.7, 2: 106.5}`.",
+        "mechanism": "After reflection, second-period dx equals the original x coordinate, whereas first-period dx equals 120 minus the original x. Thus the two periods measure geometry toward opposite ends, and the y reflection also changes the angle calculation; the 106.5 median second-period distance directly demonstrates the implausible resulting geometry.",
+        "consequence": "Distance and angle are not consistently measured to the attacked goal, so second-half training and test features are corrupted and the held-out-match metrics do not estimate accuracy for the claimed model."
+      }
+    ],
+    "limitations_of_review": "I could not inspect the complete parquet data, verify the raw coordinate convention independently, reproduce the metrics, or check model convergence and split-specific variability."
+  },
+  "latency_s": 83.94869470596313,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 1790,
+  "output_tokens": 896,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-81ee0cad-ed6c-4f0c-b553-8e95dc7551b6"
+}

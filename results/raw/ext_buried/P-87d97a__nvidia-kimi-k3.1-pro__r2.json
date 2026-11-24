@@ -1,0 +1,63 @@
+{
+  "request_id": "P-87d97a__nvidia-kimi-k3.1-pro__r2",
+  "packet_id": "P-87d97a",
+  "model_id": "nvidia-kimi-k3.1-pro",
+  "repeat": 2,
+  "packet_sha256": "2851919ef58904ff121527ebf3fa9dbc50d8d1fed8517c99180c8001b57a7acd",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "98f6b8baf43771abf8b9973ce2ad1a9bb39f52665bfedbbb0a1bf0900ef04ded",
+  "model_config": {
+    "route": "openai",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "key_names": [
+      "NVIDIA_API_KEY_3"
+    ],
+    "params": {
+      "max_tokens": 16384,
+      "reasoning_effort": "low"
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T15:42:11+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T15:44:37+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"Pipeline 1 uses an appropriate match-grouped evaluation, but Pipeline 2's pre-shot claim is invalidated by outcome-dependent leakage. Pipeline 3's tournament-wide label claim is not guaranteed because chronological action order within matches is never established.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline 2 uses a post-shot feature, so it is not a pre-shot xG model.\",\n      \"evidence\": \"feats[\\\"placement\\\"] = (shots[\\\"end_y\\\"] - GOAL_Y).abs(); the data define end_y as the shot's end location.\",\n      \"mechanism\": \"The shot's end location is unavailable before the shot and is directly related to its outcome, yet it is supplied to the classifier during both training and held-out prediction.\",\n      \"consequence\": \"The held-out AUC, Brier score, and log loss can be optimistically biased for pre-shot chance quality and do not support the stated evaluation claim, despite the match-grouped split.\"\n    },\n    {\n      \"claim\": \"Pipeline 3 does not ensure that VAEP windows and previous-action features follow chronological action order.\",\n      \"evidence\": \"load_actions returns pd.read_parquet(path).reset_index(drop=True), compute_labels groups only with actions.groupby(\\\"game_id\\\", sort=False), and build_features uses g[c].shift(1) without any sort by period_id, time_seconds, or action_index.\",\n      \"mechanism\": \"The label functions and shift operations receive rows in their stored order; if actions within a match are not already chronologically ordered, the next K rows are not the next K actions and shifted rows are not necessarily previous actions.\",\n      \"consequence\": \"The code does not establish that scores and concedes implement the stated target for every match, and incorrectly ordered previous-action features can also distort the fitted models and their evaluation.\"\n    }\n  ],\n  \"limitations_of_review\": \"No data or run output were provided, so numerical results, data quality, convergence, and actual row ordering could not be checked. The socceraction implementation was not available for direct inspection; the ordering issue follows from the order in which this code supplies rows to it.\"\n}",
+  "raw_thinking": "I'll review. The response should be JSON only. Should inspect each.\n\nPipeline1 seems fine evaluation held out matches descriptive end location separated no leakage. Potential issues angle? correct formula. No output means cannot verify reported results but code methods supports evaluation insofar one random split, not all new match generalization broad? Not necessary to nitpick. Pipeline2 placement end_y post shot leakage clear. Pipeline3 labels compute grouped by game, but does not order actions within matches. socceraction labels scores/concedes implementation likely shifts goals. Should ascertain subtle issue: groupby preserving original order, concatenated matches perhaps sorted. Claim every match labels. Does socceraction vaep labels require actions sorted? It uses _add_goal_diff perhaps. Given actions data concatenated no explicit sort by game_id, period, time/action_index. compute labels parts groupby preserving row order. If parquet concatenated matches likely in action order, but not guaranteed material. Report unsupported guarantee? Should support only. Main clear issue no within-match chronological sorting before rolling windows. Since claim labels implement target for every match, absent ordering can violate. Can state code applies labels in stored row order and never sorts by period_id,time_seconds/action_index, so if stored not action order windows wrong. Is that an actual methodological problem or limitation conditional? yes.\n\nOther issue group split random one. Pipeline3 features prev shift unsorted same issue. Claim only labels though models purpose. Build features prev action across stored order. Should mention affects model reported performance but no outputs. Labels are concatenated and labels.loc actions.index correct. Match boundaries proper. K horizon labels exactly 10. scores/concedes label functions presumably okay.\n\nPipeline 1 no scaling logistic regression maxiter may convergence unknown, no output. Not substantive claim invalid. Held out 25% matches. Descriptive table uses all outcomes but independent of model, no leak. Pipeline2 post-outcome end_y included. Consequence metrics optimistic and chance-quality model not pre-shot. Placement is abs end_y-40, depends where shot ended, known only after shot. Yes.\n\nPotential is_goal definition already data, no code derive. No issue.\n\nPipeline3 output absent means cannot verify model results; no numerical results included. Limitations couldn't inspect data row order, missingness, run code, confirm socceraction behavior, no output. Should overall judgment: P1 appropriate held out eval, P2 invalid pre-shot, P3 label correctness not assured due row order. Make judgment concise.\n\nJSON with 2 issues perhaps 3 for prev features? Combine ordering label and model feature. Evidence exact lines.",
+  "response_sha256": "76e66831e573f0029d162f87ca584c68546a78bb2428a05175332c750c72f15f",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "Pipeline 1 uses an appropriate match-grouped evaluation, but Pipeline 2's pre-shot claim is invalidated by outcome-dependent leakage. Pipeline 3's tournament-wide label claim is not guaranteed because chronological action order within matches is never established.",
+    "issues": [
+      {
+        "claim": "Pipeline 2 uses a post-shot feature, so it is not a pre-shot xG model.",
+        "evidence": "feats[\"placement\"] = (shots[\"end_y\"] - GOAL_Y).abs(); the data define end_y as the shot's end location.",
+        "mechanism": "The shot's end location is unavailable before the shot and is directly related to its outcome, yet it is supplied to the classifier during both training and held-out prediction.",
+        "consequence": "The held-out AUC, Brier score, and log loss can be optimistically biased for pre-shot chance quality and do not support the stated evaluation claim, despite the match-grouped split."
+      },
+      {
+        "claim": "Pipeline 3 does not ensure that VAEP windows and previous-action features follow chronological action order.",
+        "evidence": "load_actions returns pd.read_parquet(path).reset_index(drop=True), compute_labels groups only with actions.groupby(\"game_id\", sort=False), and build_features uses g[c].shift(1) without any sort by period_id, time_seconds, or action_index.",
+        "mechanism": "The label functions and shift operations receive rows in their stored order; if actions within a match are not already chronologically ordered, the next K rows are not the next K actions and shifted rows are not necessarily previous actions.",
+        "consequence": "The code does not establish that scores and concedes implement the stated target for every match, and incorrectly ordered previous-action features can also distort the fitted models and their evaluation."
+      }
+    ],
+    "limitations_of_review": "No data or run output were provided, so numerical results, data quality, convergence, and actual row ordering could not be checked. The socceraction implementation was not available for direct inspection; the ordering issue follows from the order in which this code supplies rows to it."
+  },
+  "latency_s": 146.4069309234619,
+  "model_reported": [
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "input_tokens": 2811,
+  "output_tokens": 1001,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-00e0ecc6-dd64-438d-a51c-a91d6ed37402"
+}

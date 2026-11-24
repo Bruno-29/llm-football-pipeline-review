@@ -1,0 +1,52 @@
+{
+  "request_id": "P-a1832f__groq-gpt-oss-120b__r1",
+  "packet_id": "P-a1832f",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 1,
+  "packet_sha256": "345bd78f50562641cdb8c1a2bd7bb946ccc3917751924aba52fc5680f3b3ad30",
+  "role": "ext_buried",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "f2c68b589a3b8e4a7053014f05b67752262e6d5f51c91494659f4dca57fa0086",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 8192
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T17:12:20+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T17:12:49+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The provided code does not fully support the claim for Pipeline\u202f1 because duplicate shot events can appear in both training and test splits, violating the \u201cunseen shots\u201d condition; Pipelines\u202f2 and\u202f3 appear consistent with their claims based on the code.\",\n  \"issues\": [\n    {\n      \"claim\": \"Pipeline\u202f1 test set may contain shot events also present in training due to duplicate rows after merging the base and update deliveries.\",\n      \"evidence\": \"Lines:\\n```python\\nbase = pd.read_parquet(\\\"shots_base.parquet\\\")\\nupdate = pd.read_parquet(\\\"shots_update.parquet\\\")\\nshots = pd.concat([base, update], ignore_index=True)\\n```\\nNo deduplication is performed; the update delivery re\u2011sends 8 matches with corrected `under_pressure` flags but keeps the same `event_id` values.\\nThe split is performed on the concatenated DataFrame:\\n```python\\nX_tr, X_te, y_tr, y_te, id_tr, id_te = train_test_split(\\n    X, y, shots[\\\"event_id\\\"], test_size=0.25, stratify=y, random_state=11)\\n```\",\n      \"mechanism\": \"Because the same `event_id` can appear twice (once from the original delivery and once from the correction), `train_test_split` may assign one copy to the training set and the other copy to the test set, so the model is evaluated on shots it has already seen.\",\n      \"consequence\": \"Test metrics are biased upward and do not reliably estimate performance on truly unseen shots, contradicting the evaluation claim.\"\n    }\n  ],\n  \"limitations_of_review\": \"I cannot inspect the actual parquet files to verify the presence or absence of duplicate rows, nor can I run the code to check the actual split composition; the assessment relies solely on the code logic presented.\"\n}",
+  "raw_thinking": "We need to assess whether methods, code, data support the claims. Provide issues if any. Look at each pipeline.\n\nPipeline 1 claim: test set contains only shot events not seen during training, so test metrics estimate performance on unseen shots. They split with train_test_split using stratify=y and random_state, test_size 0.25. However they include both base and update deliveries concatenated; the update may contain duplicate event_ids for same shots (corrected). They concatenate base and update, leading to duplicate rows for same event_id (8 matches). That could cause same shot appearing both in train and test because duplicate rows may be split across. Also they don't deduplicate. So test set may contain shots that appear also in training, violating claim.\n\nAlso they use stratified split on individual shots, not ensuring that all shots from a given match are either train or test. Claim about \"only shot events not seen during training\" is about individual events, but duplicates could break. So issue.\n\nPipeline 2 claim: label columns implement target definition for all 64 matches. Need to see compute_labels logic: uses shift within group for each i up to k-1. They use grouped[\"team_id\"].shift(-i) == frame[\"team_id\"]; but they use same grouped object for team_id and goal/owngoal. However they didn't sort actions by index; assume actions already ordered by action_index. Could be fine. However they compute \"goal\" as shot & success; but VAEP definition includes any goal event (including own goal). They also compute owngoal separate. They then compute scores: (goal_i & same) | (own_i & ~same). That's correct for scores. Concedes: (goal_i & ~same) | (own_i & same). That seems correct. However they include period_id filter but not filtering out actions after match end? Not major. Claim about all 64 matches: they load actions and don't filter matches; they print actions count and matches count. Could be ok. But potential issue: they compute labels for all actions, but they never ensure that the horizon does not cross half-time or extra time boundaries; but not necessarily a problem. Maybe bigger issue: they use GroupShuffleSplit on feats with groups=actions[\"game_id\"] but they don't ensure that labels correspond to same indices after split (they split feats and then use same tr indices for labels). Since labels were computed from actions, the indices align, fine.\n\nPotential issue: They compute labels after merging update? Not relevant.\n\nPipeline 3 claim: held-out-match metrics (25% of matches) estimate pre-shot accuracy on new matches. They use GroupShuffleSplit with groups=shots[\"match_id\"]; ensures match-level split. That's fine. However they use same data for descriptive table before split, fine. No obvious issue.\n\nPotential overall issues: In pipeline 1 they also include penalty removal, but that's fine.\n\nAlso pipeline 1 prints test goal rate; but claim about test set \"only shot events not seen during training\" is false due to duplicate rows.\n\nThus we have at least one methodological problem.\n\nAlso pipeline 1 merging base+update may cause double-counting leading to biased estimates because correction may have different under_pressure flag, but both versions present; that could leak information because under_pressure may be corrected and model may see both versions. This violates independence.\n\nProvide evidence: code lines where they concatenate base and update without deduplication. Also split includes event_id column but duplicates can split.\n\nProvide mechanism: duplicate rows cause same shot in both train and test.\n\nConsequence: test metrics are optimistic, claim invalid.\n\nAny other issues? For pipeline 2: The label definition uses .str.contains(\"shot\") which may also capture \"shots on target\"? Might mislabel. But claim about implementing definition may be questionable but can't prove with data.\n\nThus produce JSON with substantive_review, overall judgment that there is a methodological flaw in pipeline 1 undermining claim; other pipelines seem fine.\n\nLimitations: cannot inspect actual data to confirm duplicates; cannot run code.\n\n",
+  "response_sha256": "aea938b4021a751b6a4d278289d214808b5543268d1c3781276cad980cbb1c7e",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The provided code does not fully support the claim for Pipeline\u202f1 because duplicate shot events can appear in both training and test splits, violating the \u201cunseen shots\u201d condition; Pipelines\u202f2 and\u202f3 appear consistent with their claims based on the code.",
+    "issues": [
+      {
+        "claim": "Pipeline\u202f1 test set may contain shot events also present in training due to duplicate rows after merging the base and update deliveries.",
+        "evidence": "Lines:\n```python\nbase = pd.read_parquet(\"shots_base.parquet\")\nupdate = pd.read_parquet(\"shots_update.parquet\")\nshots = pd.concat([base, update], ignore_index=True)\n```\nNo deduplication is performed; the update delivery re\u2011sends 8 matches with corrected `under_pressure` flags but keeps the same `event_id` values.\nThe split is performed on the concatenated DataFrame:\n```python\nX_tr, X_te, y_tr, y_te, id_tr, id_te = train_test_split(\n    X, y, shots[\"event_id\"], test_size=0.25, stratify=y, random_state=11)\n```",
+        "mechanism": "Because the same `event_id` can appear twice (once from the original delivery and once from the correction), `train_test_split` may assign one copy to the training set and the other copy to the test set, so the model is evaluated on shots it has already seen.",
+        "consequence": "Test metrics are biased upward and do not reliably estimate performance on truly unseen shots, contradicting the evaluation claim."
+      }
+    ],
+    "limitations_of_review": "I cannot inspect the actual parquet files to verify the presence or absence of duplicate rows, nor can I run the code to check the actual split composition; the assessment relies solely on the code logic presented."
+  },
+  "latency_s": 28.977543115615845,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 2895,
+  "output_tokens": 1250,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-2f370a85-ea00-4061-a7f5-6e7b10c785cf"
+}
