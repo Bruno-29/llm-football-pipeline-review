@@ -1,6 +1,7 @@
-"""Render the A0 poster (HTML -> PDF via headless Chrome) from results/poster/.
+"""Render the A0 poster (own design) from results/poster/: HTML -> PDF via headless Chrome.
 
-    python -m football_review.poster_data && python -m football_review.poster
+    python -m football_review.profile && python -m football_review.poster
+Text blocks live in results/poster/texts_v2.json; figures are regenerated from saved labels.
 """
 
 from __future__ import annotations
@@ -14,108 +15,88 @@ OUT = REPO_ROOT / "results" / "poster"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
-def svg(name: str) -> str:
+def svg(name: str, cls: str = "fig") -> str:
     s = (OUT / name).read_text()
     s = s[s.index("<svg"):]
-    return s.replace("<svg ", '<svg class="fig" preserveAspectRatio="xMidYMid meet" ', 1)
-
-
-def pct(a, b):
-    return f"{a}/{b}" if b else "–"
+    return s.replace("<svg ", f'<svg class="{cls}" preserveAspectRatio="xMidYMid meet" ', 1)
 
 
 CSS = """
 @page { size: 841mm 1189mm; margin: 0; }
-:root { --navy:#1f3a5f; --ink:#1d1d1b; --muted:#5f5f5a; --line:#c9d3df; --tint:#e8eef6; --blue:#2a78d6; --orange:#eb6834; --green:#1baf7a; }
-* { box-sizing: border-box; }
-html, body { margin:0; background:#fff; color:var(--ink); font-family: "Helvetica Neue", Arial, sans-serif; }
-.page { width:841mm; height:1189mm; padding:16mm 16mm 12mm; display:flex; flex-direction:column; gap:9mm; }
-header { background:var(--navy); color:#fff; border-radius:7mm; padding:13mm 18mm; text-align:center; }
-header .t { font-family: Georgia, serif; font-size:60pt; line-height:1.12; font-weight:700; margin:0 0 6mm; }
-header .a { font-size:34pt; font-weight:700; margin:0 0 2mm; }
-header .s { font-size:24pt; opacity:.92; margin:0; }
-header p { text-align:center; }
-.body { display:grid; grid-template-columns: 37% 1fr; gap:9mm; flex:1; min-height:0; }
-.col { display:flex; flex-direction:column; gap:9mm; min-height:0; }
-.box { border:2.2mm solid var(--navy); border-radius:6mm; padding:9mm 11mm; background:#fff; }
-.box h2 { font-family: Georgia, serif; font-size:34pt; letter-spacing:.04em; color:var(--navy); margin:0 0 5mm; border-bottom:1mm solid var(--line); padding-bottom:3mm; }
-.box h3 { font-size:24pt; margin:7mm 0 3mm; color:var(--ink); }
-p, li, td { font-size:19.5pt; line-height:1.38; }
-p { margin:0 0 4mm; text-align:justify; }
-ol, ul { margin:0; padding-left:10mm; }
-li { margin-bottom:2.5mm; }
-.q { background:var(--tint); border-radius:4mm; padding:6mm 8mm; margin:5mm 0; font-weight:700; font-size:22pt; color:var(--navy); line-height:1.35; }
-table.data { width:100%; border-collapse:collapse; }
-table.data td { padding:2.2mm 2mm; border-bottom:.5mm solid var(--line); vertical-align:top; }
-table.data td:first-child { font-weight:700; width:27%; color:var(--navy); }
-.result h3 { font-size:25pt; margin:3mm 0 3mm; }
-.result h3 span { color:var(--navy); }
-.fig { width:100%; height:auto; display:block; margin:2mm 0 3mm; }
-.cap { font-size:17pt; color:var(--muted); margin:0 0 3mm; }
-.cards { display:grid; grid-template-columns: repeat(4, 1fr); gap:5mm; margin:3mm 0 2mm; }
-.card { background:var(--tint); border-radius:4mm; padding:5mm 5mm; text-align:center; }
-.card b { display:block; font-size:36pt; color:var(--navy); line-height:1.1; }
-.card span { font-size:16pt; color:var(--muted); line-height:1.25; display:block; margin-top:2mm; }
-.bottom { display:grid; grid-template-columns: 1fr 30% 15%; gap:9mm; }
-.refs li { font-size:15.5pt; line-height:1.3; margin-bottom:1.8mm; }
-.code { text-align:center; }
-.code p { text-align:center; font-size:16pt; }
-.qr { width:100%; height:auto; }
-.k { font-weight:700; }
+:root { --navy:#13294b; --blue:#2a78d6; --ink:#1b1b1a; --muted:#5d5d58; --line:#d6dbe3; --paper:#f6f4ef; --tint:#e9eff8; --green:#1baf7a; --orange:#eb6834; --pitch:#2f7d4f; }
+* { box-sizing:border-box; }
+html, body { margin:0; background:var(--paper); color:var(--ink); font-family:"Helvetica Neue", Arial, sans-serif; }
+.page { width:841mm; height:1189mm; padding:14mm 15mm 11mm; display:flex; flex-direction:column; gap:7mm; }
+header { background:var(--navy); color:#fff; border-radius:6mm; padding:11mm 16mm 10mm; display:grid; grid-template-columns: 1fr auto; align-items:end; gap:10mm; }
+header .t { font-size:62pt; font-weight:800; line-height:1.04; letter-spacing:-.01em; margin:0; }
+header .sub { font-size:26pt; margin:5mm 0 0; color:#c9d7ee; line-height:1.3; }
+header .who { text-align:right; font-size:21pt; line-height:1.45; color:#e7edf7; }
+header .who b { font-size:27pt; color:#fff; }
+.row { display:grid; gap:7mm; }
+.card { background:#fff; border-radius:5mm; padding:7mm 9mm; box-shadow:0 .6mm 0 var(--line); }
+.card h2 { font-size:29pt; margin:0 0 3.5mm; color:var(--navy); font-weight:800; line-height:1.15; }
+.card h2 small { font-size:17pt; color:var(--muted); font-weight:700; letter-spacing:.07em; display:block; margin-bottom:1.5mm; text-transform:uppercase; }
+p, li { font-size:19pt; line-height:1.35; margin:0 0 2.5mm; }
+ul { margin:0; padding-left:8mm; }
+.q { font-size:24pt; font-weight:700; color:var(--navy); line-height:1.3; margin:0 0 3mm; }
+.metrics { display:grid; grid-template-columns: repeat(3, 1fr); gap:5mm; }
+.metric { border-left:2mm solid var(--pitch); padding:1mm 0 1mm 5mm; }
+.metric b { font-size:25pt; display:block; }
+.metric i { font-style:normal; font-size:15pt; color:var(--pitch); font-weight:800; letter-spacing:.05em; text-transform:uppercase; display:block; margin:1mm 0; }
+.metric p { font-size:16.5pt; margin:1.5mm 0 0; }
+.flow { display:grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1fr; align-items:stretch; gap:3mm; }
+.step { background:var(--tint); border-radius:4mm; padding:4mm 5mm; font-size:16pt; line-height:1.3; }
+.step b { display:block; font-size:18pt; color:var(--navy); margin-bottom:1.5mm; }
+.arrow { font-size:30pt; color:var(--muted); align-self:center; }
+.fig { width:100%; height:auto; display:block; }
+.legend { font-size:15.5pt; color:var(--muted); margin:2mm 0 0; line-height:1.3; }
+.grid3 { display:grid; grid-template-columns: repeat(3, 1fr); gap:7mm; }
+.finding .big { font-size:44pt; font-weight:800; color:var(--blue); line-height:1; margin:1mm 0 3mm; }
+.finding .big span { font-size:19pt; color:var(--muted); font-weight:600; }
+blockquote { margin:3mm 0 0; padding:2.5mm 0 2.5mm 5mm; border-left:1.6mm solid var(--orange); font-size:16pt; line-height:1.32; color:#33332f; font-style:italic; }
+blockquote.good { border-left-color:var(--green); }
+blockquote cite { display:block; font-style:normal; font-size:13.5pt; color:var(--muted); margin-top:1.5mm; }
+.split { display:grid; grid-template-columns: 1.25fr 1fr; gap:7mm; align-items:stretch; }
+.foot { display:grid; grid-template-columns: 1.15fr 1fr 17%; gap:7mm; }
+.small p, .small li { font-size:15.5pt; }
+.qr { width:78%; height:auto; display:block; margin:0 auto 2mm; }
 """
 
 
-def render(n: dict) -> str:
-    core = n["core_rates"]
-    tot_det = sum(v["det"] for v in core.values())
-    tot_def = sum(v["n_def"] for v in core.values())
-    tot_fa = sum(v["fa"] for v in core.values())
-    tot_rep = sum(v["n_rep"] for v in core.values())
-    ag = n.get("agreement", {})
-    agree_all = sum(v["agree"] * v["n"] for v in ag.values()) / max(1, sum(v["n"] for v in ag.values()))
-    n_judged = sum(v["n"] for v in ag.values())
-    texts = json.loads((OUT / "texts.json").read_text())
+def render(T: dict) -> str:
     qr = (OUT / "qr.svg").read_text() if (OUT / "qr.svg").exists() else ""
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<title>LLM Reviewers Poster</title><style>{CSS}</style></head><body><div class="page">
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>LLM Reviewers Poster</title>
+<style>{CSS}</style></head><body><div class="page">
 <header>
-  <p class="t">Can LLM Reviewers Catch Leakage and Label Errors<br>in Football ML Pipelines?</p>
-  <p class="a">Bruno Martins de Sá Freire</p>
-  <p class="s">Department of Computer Science (DCC) — UFMG<br>AI Measurement Science — Final Project, 2026</p>
+ <div><p class="t">Can AI reviewers catch bugs<br>in football analytics?</p>
+ <p class="sub">{T['subtitle']}</p></div>
+ <div class="who"><b>Bruno Martins de Sá Freire</b><br>DCC — UFMG<br>AI Measurement Science · Final Project 2026</div>
 </header>
-<div class="body">
- <div class="col">
-  <section class="box"><h2>INTRODUCTION</h2>{texts['intro']}</section>
-  <section class="box"><h2>DATA</h2>{texts['data']}</section>
-  <section class="box" style="flex:1"><h2>METHODOLOGY</h2>{texts['method']}</section>
- </div>
- <div class="col">
-  <section class="box result" style="flex:1"><h2>RESULTS</h2>
-   <div class="cards">
-    <div class="card"><b>{tot_det}/{tot_def}</b><span>core defects detected<br>(5 analysed models)</span></div>
-    <div class="card"><b>{tot_fa}/{tot_rep}</b><span>targeted false alarms<br>on repaired code</span></div>
-    <div class="card"><b>{agree_all:.0%}</b><span>agreement of two<br>independent judges (n={n_judged})</span></div>
-    <div class="card"><b>{texts['card4_value']}</b><span>{texts['card4_label']}</span></div>
-   </div>
-   <h3><span>1 ·</span> {texts['r1_title']}</h3>{svg('fig_core.svg')}<p class="cap">{texts['r1_cap']}</p>{texts['r1']}
-   <h3><span>2 ·</span> {texts['r2_title']}</h3>{svg('fig_harder.svg')}<p class="cap">{texts['r2_cap']}</p>{texts['r2']}
-   <h3><span>3 ·</span> {texts['r3_title']}</h3>{svg('fig_insight.svg')}<p class="cap">{texts['r3_cap']}</p>{texts['r3']}
-   <h3><span>4 ·</span> {texts['r4_title']}</h3>{texts['r4']}
-  </section>
- </div>
+<div class="row" style="grid-template-columns: 0.95fr 1.1fr;">
+ <section class="card"><h2><small>The question</small>{T['q_title']}</h2>{T['question']}</section>
+ <section class="card"><h2><small>Football models in 30 seconds</small>Three ways to value what players do</h2>
+  <div class="metrics">{T['metrics']}</div></section>
 </div>
-<div class="bottom">
- <section class="box"><h2>CONCLUSIONS</h2>{texts['conclusions']}</section>
- <section class="box refs"><h2>REFERENCES</h2>{texts['refs']}</section>
- <section class="box code"><h2>CODE</h2>{qr}<p>{texts['code']}</p></section>
+<section class="card"><h2><small>How we tested</small>Plant a verified bug, fix it, ask the AI to review both versions</h2>
+ <div class="flow">{T['flow']}</div></section>
+<section class="card"><h2><small>Main result · weak → strong</small>{T['hero_title']}</h2>
+ {svg('fig_profile_sonnet.svg')}<p class="legend">{T['hero_legend']}</p></section>
+<div class="grid3">{T['findings']}</div>
+<div class="split">
+ <section class="card"><h2><small>Beyond code · reasoning or memory?</small>{T['insight_title']}</h2>{T['insight']}{svg('fig_insight.svg')}</section>
+ <section class="card"><h2><small>Takeaways</small>What this means for analysts</h2>{T['takeaways']}</section>
+</div>
+<div class="foot">
+ <section class="card small"><h2><small>Rigour</small>How much to trust this</h2>{T['rigour']}</section>
+ <section class="card small"><h2><small>Limits & next</small>What we cannot claim yet</h2>{T['limits']}</section>
+ <section class="card small" style="text-align:center"><h2><small>Code & data</small>Reproduce it</h2>{qr}<p>{T['code']}</p></section>
 </div>
 </div></body></html>"""
 
 
 def main():
-    n = json.loads((OUT / "numbers.json").read_text())
-    html = render(n)
-    (OUT / "poster.html").write_text(html)
+    T = json.loads((OUT / "texts_v2.json").read_text())
+    (OUT / "poster.html").write_text(render(T))
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={OUT / 'poster.pdf'}", (OUT / "poster.html").as_uri()],
                    check=True, capture_output=True, timeout=180)

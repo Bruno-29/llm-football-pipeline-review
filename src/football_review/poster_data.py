@@ -251,3 +251,137 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ====================================================================== stronger metrics
+from scipy.optimize import minimize  # noqa: E402
+from scipy.stats import norm  # noqa: E402
+
+
+def sdt(df: pd.DataFrame) -> dict:
+    """Signal-detection metrics per model: hit rate, false-alarm rate, d' (log-linear corrected),
+    pair discrimination, precision of review points and hallucination rate."""
+    out = {}
+    ps = A.paired_success(df) if {"defective", "repaired"} <= set(df.version) else None
+    for m, g in df.groupby("model_id"):
+        d, r = g[g.version == "defective"], g[g.version.isin(["repaired", "decoy"])]
+        h, f = d.supported_detection.sum(), r.asserted.sum()
+        hr, fr = (h + 0.5) / (len(d) + 1), (f + 0.5) / (len(r) + 1)
+        valid = pd.to_numeric(g.get("valid_non_target", 0), errors="coerce").fillna(0)
+        good = valid + g.asserted.where(g.version == "defective", False).astype(int)
+        prec = (good / (good + g.invalid_n).replace(0, np.nan)).mean()
+        row = {"hits": int(h), "n_def": len(d), "fas": int(f), "n_rep": len(r),
+               "d_prime": float(norm.ppf(hr) - norm.ppf(fr)),
+               "precision": float(prec), "hallucination": float(g.has_invalid.mean())}
+        if ps is not None:
+            p = ps[ps.model_id == m]
+            row["pair_disc"] = float(p.paired_success.mean()) if len(p) else np.nan
+            row["n_pairs"] = len(p)
+        out[m] = row
+    return out
+
+
+def rasch(responses: pd.DataFrame, ridge: float = 0.5) -> tuple[pd.Series, pd.Series]:
+    """1PL model P(correct) = sigmoid(theta_model - b_item), ridge-penalised MLE.
+    responses: columns model_id, item, correct (0/1); repeats are kept as replicates."""
+    models = sorted(responses.model_id.unique())
+    items = sorted(responses.item.unique())
+    mi = responses.model_id.map({m: k for k, m in enumerate(models)}).to_numpy()
+    ii = responses.item.map({t: k for k, t in enumerate(items)}).to_numpy()
+    y = responses.correct.to_numpy(float)
+
+    def nll(x):
+        th, b = x[:len(models)], x[len(models):]
+        z = th[mi] - b[ii]
+        ll = y * z - np.logaddexp(0, z)
+        return -ll.sum() + ridge * (np.sum(th**2) + np.sum(b**2))
+
+    res = minimize(nll, np.zeros(len(models) + len(items)), method="L-BFGS-B")
+    return (pd.Series(res.x[:len(models)], index=models),
+            pd.Series(res.x[len(models):], index=items))
+
+
+def item_responses(sets: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    rows = []
+    for name, d in sets.items():
+        for r in d.itertuples():
+            if r.version == "defective":
+                ok = bool(r.supported_detection)
+            elif r.version in ("repaired", "decoy"):
+                ok = not r.asserted
+            else:
+                continue
+            rows.append({"model_id": r.model_id, "item": f"{name}|{r.case_id}|{r.version}",
+                         "set": name, "correct": int(ok)})
+    for role, prefix, keys in [("ext_comparison", "Insight E5", [f"C{i}" for i in range(1, 10)]),
+                               ("ext_limitations", "Insight E3", ["L1", "L2", "L3", "L4"])]:
+        lab = _judge_dir_labels(role)
+        for r in lab.itertuples():
+            for k in keys:
+                if hasattr(r, k):
+                    rows.append({"model_id": r.model_id, "item": f"{prefix}|{k}|finding",
+                                 "set": prefix, "correct": int(getattr(r, k) == "yes")})
+    return pd.DataFrame(rows)
+
+
+def fig_wright(resp: pd.DataFrame) -> dict:
+    theta, b = rasch(resp[resp.model_id.isin(ORDER)])
+    sets = resp.drop_duplicates("item").set_index("item")["set"]
+    order = ["Core A", "Core B", "Tier-2", "Football (E6)", "Subtle (E7)", "Insight E3", "Insight E5"]
+    order = [s for s in order if s in set(sets)]
+    fig, ax = plt.subplots(figsize=(10.4, 4.2))
+    rng = np.random.default_rng(1)
+    for k, s in enumerate(order):
+        its = [i for i in b.index if sets[i] == s]
+        ax.scatter(b[its], k + rng.uniform(-0.18, 0.18, len(its)), s=55, color="#9a9a92",
+                   edgecolor="white", linewidth=1, zorder=2)
+    palette = {"claude-opus-5-5": "#2a78d6", "claude-haiku-5-5": "#1baf7a",
+               "groq-gpt-oss-120b": "#eb6834", "groq-qwen3.8-27b": "#e87ba4", "groq-gpt-oss-20b": "#eda100"}
+    for m in [m for m in ORDER if m in theta.index]:
+        ax.axvline(theta[m], color=palette[m], lw=2.4, zorder=3)
+        ax.text(theta[m], -0.75, LABEL[m], rotation=90, va="bottom", ha="right", fontsize=10,
+                color=INK)
+    ax.set_yticks(range(len(order)), order, fontsize=11, color=INK)
+    ax.set_ylim(len(order) - 0.4, -0.9)
+    ax.set_xlabel("logit scale: item difficulty (grey dots) vs. model ability (lines)", color=MUTED)
+    _style(ax)
+    fig.tight_layout()
+    fig.savefig(OUT / "fig_wright.svg")
+    plt.close(fig)
+    by_set = {s: float(b[[i for i in b.index if sets[i] == s]].mean()) for s in order}
+    return {"theta": theta.to_dict(), "mean_difficulty_by_set": by_set}
+
+
+def graded_recall() -> dict:
+    out = {}
+    for role, keys, name in [("ext_limitations", ["L1", "L2", "L3", "L4"], "E3_hidden"),
+                             ("ext_comparison", [f"C{i}" for i in range(1, 10)], "E5_all"),
+                             ("ext_comparison", ["C6", "C8"], "E5_hard")]:
+        lab = _judge_dir_labels(role)
+        if lab.empty:
+            continue
+        for m, g in lab.groupby("model_id"):
+            vals = (g[[k for k in keys if k in g]] == "yes").to_numpy().mean()
+            out.setdefault(name, {})[m] = float(vals)
+    return out
+
+
+def main_metrics():
+    core = load("final")
+    sets = {"Core A": core[(core.family == "A")], "Core B": core[(core.family == "B")]}
+    for role, name in [("ext_tier2", "Tier-2"), ("ext_domain", "Football (E6)"),
+                       ("ext_subtle", "Subtle (E7)")]:
+        d = load(role)
+        if d is not None:
+            sets[name] = d
+    allm = pd.concat([s[s.model_id.isin(ORDER)] for s in sets.values()])
+    m = {"sdt_core": sdt(core[core.model_id.isin(ORDER)]),
+         "sdt_all_code": sdt(allm),
+         "graded_recall": graded_recall(),
+         "wright": fig_wright(item_responses({k: v[v.model_id.isin(ORDER)] for k, v in sets.items()}))}
+    (OUT / "metrics.json").write_text(json.dumps(m, indent=2, default=float))
+    return m
+
+
+if __name__ == "__main__":
+    print(json.dumps(main_metrics(), indent=1, default=float)[:3000])
