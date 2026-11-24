@@ -148,6 +148,26 @@ def main():
         "model extended to all 8 models once their hard-mode runs finish.</li></ul>")
     T["code"] = "github.com/Bruno-29/<br>llm-football-pipeline-review"
     T["sparse_line"] = sparse_line
+    T["lens"] = (
+        "<ul>"
+        "<li><b>Validity (Ch. 1).</b> Each bug has a repair that differs in one line, so if a model flags the "
+        "defect but not the repair, the defect caused the response (Borsboom). Further evidence (Messick): hidden "
+        "tells, decoys, an authority cue that changed nothing, and a memory probe for contamination.</li>"
+        "<li><b>Reliability (Ch. 5).</b> Consistency is not accuracy: repeated runs agree 93% on the core, yet "
+        "Gemma repeats its wrong claims in 100% of paired runs, stably wrong. Judges as raters: κ = 0.98 on "
+        "“found the bug”.</li>"
+        "<li><b>Item information (Ch. 5).</b> Items every model solves carry no information; hiding the "
+        "answer (E8) restored discrimination between models.</li>"
+        "<li><b>Models (Ch. 3).</b> LLM = respondent, case = item: a hierarchical logistic model with a case "
+        "random effect (the analogue of Rasch item difficulty). "
+        + (f"Gemma's detection {g['mean']:+.1f} log-odds vs Opus; " if g is not None else "")
+        + f"a fixed bug raises wrong claims by {v['mean']:+.1f}.</li></ul>")
+    T["rigour_short"] = (
+        "<ul><li>Every bug and repair verified by executable tests; packets rebuilt byte-identical from a "
+        "fresh clone; protocol frozen and extensions pre-registered (17 deviations logged).</li>"
+        f"<li>{hier_line}</li>"
+        f"<li>Judges disagreed on “wrong claim” in {tb['n_discordant']} reviews; a third model sided with "
+        f"Fable in {tb['opus_agrees_with_fable']}, which the author adopted.</li></ul>")
     (OUT / "texts_v2.json").write_text(json.dumps(T, indent=1))
     print("texts written;", f"core {hits}/{n_def}; models {n_models}; E8 FA: {fa_line}")
 
