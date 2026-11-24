@@ -20,11 +20,10 @@ CSS = """
 * { box-sizing:border-box; }
 html, body { margin:0; background:#fff; color:var(--ink); font-family:"Helvetica Neue", Arial, sans-serif; }
 .page { width:841mm; height:1189mm; padding:13mm 14mm 10mm; display:flex; flex-direction:column; gap:7mm; overflow:hidden; }
-header { background:var(--navy); border-radius:6mm; padding:9mm 12mm; display:grid; grid-template-columns: 92mm 1fr 118mm; align-items:center; gap:10mm; }
-.logobox { background:#fff; border-radius:5mm; padding:6mm 7mm; display:flex; align-items:center; justify-content:center; height:62mm; }
-.logobox svg { width:100%; height:auto; }
-.logobox svg .st0, .logobox svg path, .logobox svg polygon { fill:#1d1d1b !important; }
+header { background:var(--navy); border-radius:6mm; padding:9mm 12mm; display:grid; grid-template-columns: 118mm 1fr 118mm; align-items:center; gap:10mm; }
+.logo-l svg { width:100%; height:auto; display:block; }
 header .ttl { text-align:center; color:#fff; }
+header p { text-align:center !important; }
 header .t { font-family: Georgia, "Times New Roman", serif; font-size:50pt; font-weight:700; line-height:1.12; margin:0; }
 header .a { font-size:28pt; font-weight:700; margin:5mm 0 1.5mm; }
 header .s { font-size:22pt; margin:0; color:#dfe6f1; line-height:1.35; }
@@ -82,7 +81,7 @@ def _strip_tags(s: str) -> str:
 def render() -> str:
     T = json.loads((OUT / "texts_v2.json").read_text())
     old = json.loads((OUT / "texts.json").read_text())
-    ufmg = (OUT / "assets" / "ufmg-logo.svg").read_text()
+    ufmg = (OUT / "assets" / "ufmg-classic-white.svg").read_text()
     ufmg = ufmg[ufmg.index("<svg"):]
     ppgcc = base64.b64encode((OUT / "assets" / "ppgcc-50-horizontal.png").read_bytes()).decode()
     qr = (OUT / "qr.svg").read_text() if (OUT / "qr.svg").exists() else ""
@@ -102,7 +101,7 @@ def render() -> str:
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>LLM Reviewers Poster</title>
 <style>{CSS}</style></head><body><div class="page">
 <header>
- <div class="logobox">{ufmg}</div>
+ <div class="logo-l">{ufmg}</div>
  <div class="ttl"><p class="t">Can AI Reviewers Catch Bugs in Football Analytics?<br>Measuring LLMs on Verified Pipeline Defects</p>
   <p class="a">Bruno Martins de Sá Freire</p>
   <p class="s">Department of Computer Science (DCC) — UFMG · AI Measurement Science — Final Project, 2026</p></div>
