@@ -73,13 +73,20 @@ def compute(judge: str = "fable") -> dict:
     return out
 
 
+def cell_shown(cell: dict, cat: str) -> bool:
+    """A heatmap cell is drawn only with enough reviews (3 for a critique, 5 otherwise)."""
+    need = 3 if cat in ("Paper limitations", "Critical insight") else 5
+    return cell["score"] is not None and cell["n"] >= need
+
+
+def n_shown(prof_m: dict) -> int:
+    return sum(cell_shown(v, c) for c, v in prof_m.items())
+
+
 def figure(prof: dict, path) -> None:
-    cats_all = [c[1] for c in CATS]
-    models = [m for m in MODELS
-              if sum(prof[m][c]["score"] is not None for c in cats_all) >= 4]
+    models = [m for m in MODELS if n_shown(prof[m]) >= 4]
     cats = [c[1] for c in CATS]
-    need = {c: (3 if c in ("Paper limitations", "Critical insight") else 5) for c in cats}
-    mat = np.array([[np.nan if (prof[m][c]["score"] is None or prof[m][c]["n"] < need[c]) else prof[m][c]["score"]
+    mat = np.array([[prof[m][c]["score"] if cell_shown(prof[m][c], c) else np.nan
                      for c in cats] for m in models])
     cmap = matplotlib.colors.LinearSegmentedColormap.from_list(
         "blue", ["#f3f7fc", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])
