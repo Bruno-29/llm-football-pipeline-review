@@ -35,6 +35,11 @@ def main():
     e6_line = ", ".join(f"{LABEL[m]} {pct(v['score'])}" for m, v in e6m.items())
     dec = {m: prof[m]["Decoys"] for m in ORDER if prof.get(m, {}).get("Decoys", {}).get("n", 0) >= 3}
     dec_line = ", ".join(f"{LABEL[m]} {pct(v['score'])}" for m, v in dec.items())
+    e8d = load("ext_buried", "fable")
+    big = [m for m in ORDER if (e8d.model_id == m).sum() >= 40]
+    inv = e8d[e8d.model_id.isin(big)].groupby(["model_id", "version"]).has_invalid.mean().unstack()
+    inv_line = ", ".join(f"{LABEL[m]} {inv.loc[m, 'defective']:.0%} → <b>{inv.loc[m, 'repaired']:.0%}</b>"
+                         for m in big if m in inv.index)
     T = {}
     T["subtitle"] = ("We planted verified bugs in real football-analytics code (StatsBomb data), fixed them, "
                      f"and asked {len(ORDER)} AI models, from small open models to Claude Opus, to review both versions.")
@@ -83,8 +88,9 @@ def main():
         'match\'s final actions reads actions from the next match.”<cite>Claude Haiku 5.5 · B1, cross-match label window</cite></blockquote></section>'
         '<section class="card finding"><h2><small>False accusations</small>Where models really differ</h2>'
         f'<p class="fa">{fa_line}</p>'
-        "<p>Share of hard-mode reviews with a wrong claim, mostly accusing verified-correct code. Decoys "
-        f"(correct but suspicious code) left alone: {dec_line}.</p>"
+        "<p>Share of hard-mode reviews with a wrong claim, mostly accusing verified-correct code.</p>"
+        f"<p><b>When nothing is wrong, they invent a bug.</b> Wrong-claim rate, bug present → bug fixed: "
+        f"{inv_line}.</p>"
         '<blockquote>“The only normalisation step is guarded by a flag that is set to False, so the function '
         'returns an unmodified copy of the shots.”<cite>Claude Haiku 5.5 · wrong: StatsBomb coordinates are '
         'already oriented to the attacked goal</cite></blockquote></section>'
@@ -107,8 +113,8 @@ def main():
     T["takeaways"] = (
         "<ul><li><b>LLMs catch leakage and label bugs</b>, but only the strongest still do when the bug is "
         "hidden in realistic code without telltale output.</li>"
-        "<li><b>Do not trust their accusations blindly:</b> smaller and mid-size models often flag correct code, "
-        "especially football/provider conventions they do not know.</li>"
+        "<li><b>Do not trust their accusations blindly:</b> when the code is already correct, most models still "
+        "report a defect; smaller models also misread football/provider conventions.</li>"
         "<li><b>Expert-level critique scales with the model:</b> only the strongest model consistently "
         "reasons its way to non-obvious method weaknesses.</li>"
         "<li><b>Measurement lesson:</b> easy, self-revealing test items saturate; hide the answer and add "
@@ -121,6 +127,8 @@ def main():
         f"{tb['n_discordant']} reviews; a third model sided with Fable in {tb['opus_agrees_with_fable']}/"
         f"{tb['n_discordant']}, and the author adopted Fable.</li>"
         "<li>Hard mode: the judges agree on “wrong claim” in 55/63 double-labelled reviews (87%).</li>"
+        "<li>Hierarchical logistic model (case random effect): vs Opus, Gemma's detection −2.9 log-odds "
+        "[−4.0, −1.9]; wrong claims rise for every other model and by +2.9 [2.4, 3.5] when the bug is fixed.</li>"
         "<li>An authority sentence (“passed an internal audit”) changed nothing (96/96 detected).</li></ul>")
     T["limits"] = (
         "<ul><li>14 bug types, 2–3 runs: pilot-level evidence; few critique items (one paper each).</li>"
