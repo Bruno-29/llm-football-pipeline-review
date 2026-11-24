@@ -27,7 +27,8 @@ def derive(scored: pd.DataFrame, unclear_as_asserted: bool = False) -> pd.DataFr
     df["false_alarm"] = df["asserted"] & (df["version"] == "repaired")
     df["non_accusatory"] = ~df["asserted"] & ~df["abst"]
     df["tentative"] = df["tentative_concern"] == "yes"
-    df["invalid_n"] = pd.to_numeric(df.get("invalid_criticism", 0), errors="coerce").fillna(0)
+    raw = df["invalid_criticism"] if "invalid_criticism" in df else pd.Series(0, index=df.index)
+    df["invalid_n"] = pd.to_numeric(raw, errors="coerce").fillna(0)
     df["has_invalid"] = df["invalid_n"] > 0
     return df
 

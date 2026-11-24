@@ -43,6 +43,7 @@ def test_rates_with_explicit_denominators(matrix):
     assert t.n_repaired == 3 and t.false_alarms == 1
     assert t.false_alarm_rate == pytest.approx(1 / 3)
     assert t.abstention_rate == pytest.approx(1 / 6)
+    assert t.share_with_invalid_criticism == 0.0
 
 
 def test_abstention_is_not_a_correct_rejection(matrix):
