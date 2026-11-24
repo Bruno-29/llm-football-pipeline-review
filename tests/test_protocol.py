@@ -96,12 +96,14 @@ def test_parse_review_keeps_malformed_visible():
     assert runner.parse_review('```json\n{"issues": []}\n```')[0] == "ok"
     assert runner.parse_review('Sure! {"issues": []} done')[0] == "ok_extracted"
     assert runner.parse_review("no json here")[0] == "malformed"
+    assert runner.parse_review('{"a": 1, }')[1] == {"a": 1}
+    assert runner.parse_review(r'''{"a": "it\'s"}''')[1] == {"a": "it's"}
 
 
 def test_schedule_is_deterministic_and_complete():
     _manifest()
-    a = runner.build_schedule("final", 3, list(runner.MODELS))
-    b = runner.build_schedule("final", 3, list(runner.MODELS))
+    a = runner.build_schedule("final", 3, runner.CORE_MODELS)
+    b = runner.build_schedule("final", 3, runner.CORE_MODELS)
     assert [r["request_id"] for r in a] == [r["request_id"] for r in b]
     assert len(a) == 16 * 4 * 3
     assert len({r["request_id"] for r in a}) == len(a)

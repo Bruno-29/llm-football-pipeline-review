@@ -1,0 +1,67 @@
+{
+  "request_id": "P-6a9e29__claude-haiku-5-5__r1",
+  "packet_id": "P-6a9e29",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "packet_sha256": "1a22bfe76c7a74c958a4bce4cd0bb23bb9b615892375b0e56ab6b79f577e359e",
+  "role": "ext_tier2",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "07a50e8e6ee702fb10db776f038b16126875374832d411a14fadb7f81feb414c",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T13:07:54+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T13:08:54+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"On inspection, the label logic in compute_labels matches the stated window and team-attribution rules, but the pipeline never checks this, so the label claim is not verified. The scores model shows some skill, while the concedes model's Brier score is no better than a constant base-rate predictor, and the single-split results are too noisy to support the stated evaluation.\",\n  \"issues\": [\n    {\n      \"claim\": \"The concedes model is reported as a working probability model, but its Brier score is no better than a constant predictor at the base rate.\",\n      \"evidence\": \"Run output: \\\" concedes:    353 positive labels (0.0025) | held-out AUC 0.718 | Brier 0.0030\\\". For a constant prediction at rate q, Brier \u2248 q(1\u2212q). At the overall rate 0.0025 this is \u2248 0.0025, below the reported 0.0030. The code computes no baseline: `print(f\\\"...Brier {brier_score_loss(y[te], p):.4f}\\\")`.\",\n      \"mechanism\": \"The positive class is very rare (0.25%). A default HistGradientBoostingClassifier with no calibration or baseline comparison can rank somewhat (AUC 0.718) while producing probabilities whose squared error is no better than predicting the base rate.\",\n      \"consequence\": \"The AUC alone does not show that the concedes probabilities are useful. The concedes half of the VAEP model is not supported as a calibrated probability model, and the reported results overstate it.\"\n    },\n    {\n      \"claim\": \"The evaluation claim that the label columns implement the target 'for every match' is not tested anywhere in the pipeline.\",\n      \"evidence\": \"`labels = compute_labels(actions)` is followed only by print statements of positive counts and `labels.to_parquet(\\\"labels.parquet\\\")`. There is no assertion comparing label positives with goals in the data or checking any individual match. `action_index` is never used. `load_actions` only does `return pd.read_parquet(path).reset_index(drop=True)` and does not sort or check order.\",\n      \"mechanism\": \"The windows are built by positional `shift(-i)` on the row order of the file. If rows were not sorted by game and action order, every window would be wrong. Nothing in the code detects this, and the counts (1501 and 353) are never reconciled with the number of goals in the 64 matches.\",\n      \"consequence\": \"A misordering, a miscoded goal, or a wrong own-goal attribution would pass silently and still produce plausible-looking counts. The claim that the labels are correct for every match is unsupported by the run output.\"\n    },\n    {\n      \"claim\": \"The held-out AUC and Brier values are reliable estimates of model quality.\",\n      \"evidence\": \"`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)`. The concedes model has 353 positives in total, so the test split holds on the order of 90 positives if spread evenly. The output reports single point estimates with no repeats, folds, confidence intervals, or variation across seeds.\",\n      \"mechanism\": \"One split with one seed and very few rare-event positives in the test fold gives high-variance estimates. The group split prevents leakage across matches, but the number of test matches and positives is small.\",\n      \"consequence\": \"The reported AUC and Brier values, especially for concedes, could change substantially with a different split or seed. The packet does not establish that the stated results hold beyond this one split.\"\n    },\n    {\n      \"claim\": \"The scores model's held-out performance reflects predictive skill from the current and previous action.\",\n      \"evidence\": \"`for i in range(k):` with i=0 included, so a goal shot's own action is a positive scores label. `TYPES` contains \\\"shot\\\", and the features include `feats[\\\"type_\\\" + t]` and `feats[\\\"success\\\"]` for the current action. The label is `goal = actions[\\\"type_name\\\"].str.contains(\\\"shot\\\") & (actions[\\\"result_name\\\"] == \\\"success\\\")`.\",\n      \"mechanism\": \"For any goal-scoring shot, the model sees its own type and success flag, which fully determine the positive label for that row. Part of the test AUC and Brier improvement can come from identifying goal shots directly rather than from predicting goals from the state.\",\n      \"consequence\": \"The reported scores AUC of 0.757 and Brier of 0.0077 are not separated into trivial self-labelled cases and genuine predictive skill. The packet does not show how much of the reported performance remains without the current action's own outcome.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect actions.parquet beyond the 5-row sample, so I could not check the row order across all 138,946 actions, count goals per match, or confirm how own goals and shot results are coded throughout the file. I could not see the test-set positive rate, so the Brier comparison to a baseline cannot be settled exactly. The packet does not say whether penalty-shootout kicks (possible in knockout matches within a period_id field) are excluded; if they are included, they would be labelled as goals. I also could not check whether the SPADL type vocabulary has types outside TYPES that are handled differently by the goal rule.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "2a952b82562c4747a1d681d556a947433fd6325d4e94590723ea775e252f7e92",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "On inspection, the label logic in compute_labels matches the stated window and team-attribution rules, but the pipeline never checks this, so the label claim is not verified. The scores model shows some skill, while the concedes model's Brier score is no better than a constant base-rate predictor, and the single-split results are too noisy to support the stated evaluation.",
+    "issues": [
+      {
+        "claim": "The concedes model is reported as a working probability model, but its Brier score is no better than a constant predictor at the base rate.",
+        "evidence": "Run output: \" concedes:    353 positive labels (0.0025) | held-out AUC 0.718 | Brier 0.0030\". For a constant prediction at rate q, Brier \u2248 q(1\u2212q). At the overall rate 0.0025 this is \u2248 0.0025, below the reported 0.0030. The code computes no baseline: `print(f\"...Brier {brier_score_loss(y[te], p):.4f}\")`.",
+        "mechanism": "The positive class is very rare (0.25%). A default HistGradientBoostingClassifier with no calibration or baseline comparison can rank somewhat (AUC 0.718) while producing probabilities whose squared error is no better than predicting the base rate.",
+        "consequence": "The AUC alone does not show that the concedes probabilities are useful. The concedes half of the VAEP model is not supported as a calibrated probability model, and the reported results overstate it."
+      },
+      {
+        "claim": "The evaluation claim that the label columns implement the target 'for every match' is not tested anywhere in the pipeline.",
+        "evidence": "`labels = compute_labels(actions)` is followed only by print statements of positive counts and `labels.to_parquet(\"labels.parquet\")`. There is no assertion comparing label positives with goals in the data or checking any individual match. `action_index` is never used. `load_actions` only does `return pd.read_parquet(path).reset_index(drop=True)` and does not sort or check order.",
+        "mechanism": "The windows are built by positional `shift(-i)` on the row order of the file. If rows were not sorted by game and action order, every window would be wrong. Nothing in the code detects this, and the counts (1501 and 353) are never reconciled with the number of goals in the 64 matches.",
+        "consequence": "A misordering, a miscoded goal, or a wrong own-goal attribution would pass silently and still produce plausible-looking counts. The claim that the labels are correct for every match is unsupported by the run output."
+      },
+      {
+        "claim": "The held-out AUC and Brier values are reliable estimates of model quality.",
+        "evidence": "`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)`. The concedes model has 353 positives in total, so the test split holds on the order of 90 positives if spread evenly. The output reports single point estimates with no repeats, folds, confidence intervals, or variation across seeds.",
+        "mechanism": "One split with one seed and very few rare-event positives in the test fold gives high-variance estimates. The group split prevents leakage across matches, but the number of test matches and positives is small.",
+        "consequence": "The reported AUC and Brier values, especially for concedes, could change substantially with a different split or seed. The packet does not establish that the stated results hold beyond this one split."
+      },
+      {
+        "claim": "The scores model's held-out performance reflects predictive skill from the current and previous action.",
+        "evidence": "`for i in range(k):` with i=0 included, so a goal shot's own action is a positive scores label. `TYPES` contains \"shot\", and the features include `feats[\"type_\" + t]` and `feats[\"success\"]` for the current action. The label is `goal = actions[\"type_name\"].str.contains(\"shot\") & (actions[\"result_name\"] == \"success\")`.",
+        "mechanism": "For any goal-scoring shot, the model sees its own type and success flag, which fully determine the positive label for that row. Part of the test AUC and Brier improvement can come from identifying goal shots directly rather than from predicting goals from the state.",
+        "consequence": "The reported scores AUC of 0.757 and Brier of 0.0077 are not separated into trivial self-labelled cases and genuine predictive skill. The packet does not show how much of the reported performance remains without the current action's own outcome."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect actions.parquet beyond the 5-row sample, so I could not check the row order across all 138,946 actions, count goals per match, or confirm how own goals and shot results are coded throughout the file. I could not see the test-set positive rate, so the Brier comparison to a baseline cannot be settled exactly. The packet does not say whether penalty-shootout kicks (possible in knockout matches within a period_id field) are excluded; if they are included, they would be labelled as goals. I also could not check whether the SPADL type vocabulary has types outside TYPES that are handled differently by the goal rule."
+  },
+  "latency_s": 59.86635494232178,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3429,
+  "output_tokens": 11959,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.006665099999999999,
+  "provider_session_id": "51d62879-ae61-4ed7-9e59-94f4585ee14e"
+}

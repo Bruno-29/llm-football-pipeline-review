@@ -22,7 +22,8 @@ from football_review.scoring import ANN, scored_table  # noqa: E402
 OUT = REPO_ROOT / "results"
 FIG = OUT / "figures"
 TAB = OUT / "tables"
-MODEL_ORDER = ["claude-opus-5-5", "claude-haiku-5-5", "qwen3-14b", "gemma3-12b"]
+MODEL_ORDER = ["claude-opus-5-5", "claude-haiku-5-5", "groq-gpt-oss-120b", "groq-qwen3.8-27b",
+               "groq-gpt-oss-20b"]
 INK, MUTED, GRID = "#1d1d1b", "#6b6b66", "#e4e4df"
 C_DET, C_FA = "#2a78d6", "#eb6834"  # validated categorical slots 1-2
 
@@ -109,6 +110,10 @@ def main(role: str) -> None:
     TAB.mkdir(parents=True, exist_ok=True)
     scored = scored_table(role, ANN / f"annotations_{role}.csv")
     scored.to_csv(OUT / f"scored_{role}.csv", index=False)
+    from football_review.runner import ANALYSIS_MODELS, LOCAL_MODELS
+
+    local = A.derive(scored[scored.model_id.isin(LOCAL_MODELS)])
+    scored = scored[scored.model_id.isin(ANALYSIS_MODELS)]
     df = A.derive(scored)
     status = scored.groupby(["model_id", "transport_status", "parse_status"], dropna=False).size()
     status.rename("n").reset_index().to_csv(TAB / "response_status.csv", index=False)
@@ -123,6 +128,8 @@ def main(role: str) -> None:
         "consistency_by_model_family_version": A.consistency(
             df, "asserted", ("model_id", "family", "version")),
     }
+    if len(local):
+        tables["exploratory_local_models"] = A.rate_table(local, ["model_id", "case_id"])
     ps = A.paired_success(df)
     tables["paired_success"] = ps.groupby("model_id").paired_success.agg(["sum", "count", "mean"]) \
         .reset_index()
@@ -150,6 +157,23 @@ def main(role: str) -> None:
         (TAB / "hierarchical_model_summary.txt").write_text(str(res.summary()))
     except Exception as e:  # report, never hide
         (TAB / "hierarchical_model_summary.txt").write_text(f"model failed: {e!r}")
+
+    second = ANN / f"annotations_{role}__claude-fable-5-2.csv"
+    if second.exists():
+        from football_review.judge import agreement
+
+        alt = A.derive(scored_table(role, second))
+        tables["sensitivity_second_judge_rates"] = A.rate_table(alt, ["model_id", "family"])
+        cons = df.merge(alt[["request_id", "supported_detection", "asserted"]],
+                        on="request_id", suffixes=("", "_2"))
+        cons["supported_detection"] = cons.supported_detection & cons.supported_detection_2
+        cons["asserted"] = cons.asserted & cons.asserted_2
+        cons["false_alarm"] = cons.asserted & (cons.version == "repaired")
+        cons["non_accusatory"] = ~cons.asserted & ~cons.abst
+        tables["sensitivity_consensus_rates"] = A.rate_table(cons, ["model_id", "family"])
+        ag = agreement(role, "claude-fable-5-2")
+        tables["agreement_judges"] = ag.assign(n_disagreements=ag.disagreements.map(len)) \
+            .drop(columns="disagreements")
 
     for name, t in tables.items():
         t.to_csv(TAB / f"{name}.csv", index=False)

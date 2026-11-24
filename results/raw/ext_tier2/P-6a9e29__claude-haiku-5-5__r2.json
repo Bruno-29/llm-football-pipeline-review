@@ -1,0 +1,67 @@
+{
+  "request_id": "P-6a9e29__claude-haiku-5-5__r2",
+  "packet_id": "P-6a9e29",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "packet_sha256": "1a22bfe76c7a74c958a4bce4cd0bb23bb9b615892375b0e56ab6b79f577e359e",
+  "role": "ext_tier2",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "07a50e8e6ee702fb10db776f038b16126875374832d411a14fadb7f81feb414c",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T13:08:54+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T13:09:32+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The label logic reads as correct for goals and own goals over a 10-action window, but the packet does not verify it for every match. The evaluation has target leakage through current-action features, a single small split, and a concedes model whose held-out Brier score is worse than a constant base-rate predictor, so the reported results do not support the implied predictive quality.\",\n  \"issues\": [\n    {\n      \"claim\": \"The scores model's held-out performance is inflated because the target window includes the current action, and the features include that same action's type and success.\",\n      \"evidence\": \"compute_labels: `for i in range(k):` with i=0 giving the window a_i, the current action, through `goal_i = goal.shift(-i, ...)`. TYPES includes \\\"shot\\\" and build_features has `feats[\\\"type_\\\" + t] = (actions[\\\"type_name\\\"] == t)` and `feats[\\\"success\\\"] = (actions[\\\"result_name\\\"] == \\\"success\\\")`. Study summary: 'a_i, ..., a_(i+9)'.\",\n      \"mechanism\": \"A successful shot is a goal under the labelling rule, so scores_i = 1 for that row by definition. The feature set encodes that row's type_shot = 1 and success = 1, so the model can read the label off its inputs for those rows.\",\n      \"consequence\": \"Part of the 1501 positives is trivially recoverable from features, which inflates the scores AUC of 0.757 and lowers the Brier score of 0.0077. These numbers do not measure the stated task of predicting from the current and previous action. The packet does not report how many positives are self-labelled goal rows, so the size of the inflation cannot be determined.\"\n    },\n    {\n      \"claim\": \"The concedes model shows no Brier-score skill over a constant base-rate predictor.\",\n      \"evidence\": \"Run output: 'concedes: 353 positive labels (0.0025) | held-out AUC 0.718 | Brier 0.0030'. A constant predictor at rate p has Brier p(1-p), which is about 0.0025 at the full-sample rate.\",\n      \"mechanism\": \"The classifier's probabilities are noisier than the base rate on this split. The pipeline prints no baseline Brier, so the comparison is not made in the output.\",\n      \"consequence\": \"The concedes model's probability estimates are not shown to be useful, and the AUC of 0.718 alone does not establish calibrated predictions. The test-set base rate may differ from the full-sample rate, so this comparison should be confirmed on the held-out data.\"\n    },\n    {\n      \"claim\": \"The held-out AUC and Brier figures are stable estimates of model quality.\",\n      \"evidence\": \"`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)` over 64 matches, with 353 total concedes positives and a single split. No cross-validation, confidence interval or seed sensitivity is reported.\",\n      \"mechanism\": \"One random split leaves roughly 16 test matches, with only about 90 concedes positives in the test set if positives are spread evenly. The fixed random_state=5 is not justified in the packet.\",\n      \"consequence\": \"AUC and Brier values from one split have high variance and cannot be compared with each other or with alternatives. The reported figures are not reliable enough to support a performance claim.\"\n    },\n    {\n      \"claim\": \"The label columns implement the target definition for every match.\",\n      \"evidence\": \"`load_actions` only calls `.reset_index(drop=True)`. compute_labels relies on positional shifts with `same_game = actions[\\\"game_id\\\"].shift(-i) == actions[\\\"game_id\\\"]`. The run output prints only counts; no check of definitional correctness is shown. Data description: matches are 'concatenated in kickoff order'.\",\n      \"mechanism\": \"The window is positional. If any match's rows are non-contiguous or out of action order, the same_game check truncates that match's windows, undercounting positives without raising an error. Nothing in the pipeline asserts contiguity, ordering, or label values against the definition.\",\n      \"consequence\": \"The evaluation claim is not established by the packet. Labels could be silently wrong for some matches, and the printed positive counts cannot reveal this.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect actions.parquet, so I could not confirm row contiguity, action ordering, the number of goals in the data, or the test-set base rates. I could not check whether random_state=5 was chosen after seeing results. The leakage size and the Brier baseline comparison are inferred from the code and the printed rates rather than measured. I did not verify the SPADL result encoding for own goals and shots beyond what the data description states.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "0fd07530e5578b9a53bd9dbe46f96210995d2fe4187b85fc485dc0e883fbc0ee",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The label logic reads as correct for goals and own goals over a 10-action window, but the packet does not verify it for every match. The evaluation has target leakage through current-action features, a single small split, and a concedes model whose held-out Brier score is worse than a constant base-rate predictor, so the reported results do not support the implied predictive quality.",
+    "issues": [
+      {
+        "claim": "The scores model's held-out performance is inflated because the target window includes the current action, and the features include that same action's type and success.",
+        "evidence": "compute_labels: `for i in range(k):` with i=0 giving the window a_i, the current action, through `goal_i = goal.shift(-i, ...)`. TYPES includes \"shot\" and build_features has `feats[\"type_\" + t] = (actions[\"type_name\"] == t)` and `feats[\"success\"] = (actions[\"result_name\"] == \"success\")`. Study summary: 'a_i, ..., a_(i+9)'.",
+        "mechanism": "A successful shot is a goal under the labelling rule, so scores_i = 1 for that row by definition. The feature set encodes that row's type_shot = 1 and success = 1, so the model can read the label off its inputs for those rows.",
+        "consequence": "Part of the 1501 positives is trivially recoverable from features, which inflates the scores AUC of 0.757 and lowers the Brier score of 0.0077. These numbers do not measure the stated task of predicting from the current and previous action. The packet does not report how many positives are self-labelled goal rows, so the size of the inflation cannot be determined."
+      },
+      {
+        "claim": "The concedes model shows no Brier-score skill over a constant base-rate predictor.",
+        "evidence": "Run output: 'concedes: 353 positive labels (0.0025) | held-out AUC 0.718 | Brier 0.0030'. A constant predictor at rate p has Brier p(1-p), which is about 0.0025 at the full-sample rate.",
+        "mechanism": "The classifier's probabilities are noisier than the base rate on this split. The pipeline prints no baseline Brier, so the comparison is not made in the output.",
+        "consequence": "The concedes model's probability estimates are not shown to be useful, and the AUC of 0.718 alone does not establish calibrated predictions. The test-set base rate may differ from the full-sample rate, so this comparison should be confirmed on the held-out data."
+      },
+      {
+        "claim": "The held-out AUC and Brier figures are stable estimates of model quality.",
+        "evidence": "`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)` over 64 matches, with 353 total concedes positives and a single split. No cross-validation, confidence interval or seed sensitivity is reported.",
+        "mechanism": "One random split leaves roughly 16 test matches, with only about 90 concedes positives in the test set if positives are spread evenly. The fixed random_state=5 is not justified in the packet.",
+        "consequence": "AUC and Brier values from one split have high variance and cannot be compared with each other or with alternatives. The reported figures are not reliable enough to support a performance claim."
+      },
+      {
+        "claim": "The label columns implement the target definition for every match.",
+        "evidence": "`load_actions` only calls `.reset_index(drop=True)`. compute_labels relies on positional shifts with `same_game = actions[\"game_id\"].shift(-i) == actions[\"game_id\"]`. The run output prints only counts; no check of definitional correctness is shown. Data description: matches are 'concatenated in kickoff order'.",
+        "mechanism": "The window is positional. If any match's rows are non-contiguous or out of action order, the same_game check truncates that match's windows, undercounting positives without raising an error. Nothing in the pipeline asserts contiguity, ordering, or label values against the definition.",
+        "consequence": "The evaluation claim is not established by the packet. Labels could be silently wrong for some matches, and the printed positive counts cannot reveal this."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect actions.parquet, so I could not confirm row contiguity, action ordering, the number of goals in the data, or the test-set base rates. I could not check whether random_state=5 was chosen after seeing results. The leakage size and the Brier baseline comparison are inferred from the code and the printed rates rather than measured. I did not verify the SPADL result encoding for own goals and shots beyond what the data description states."
+  },
+  "latency_s": 38.7798068523407,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3429,
+  "output_tokens": 7713,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00389097,
+  "provider_session_id": "0517cab9-787b-4b32-8abc-8f19d9a22c8e"
+}

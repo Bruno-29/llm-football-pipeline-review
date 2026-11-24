@@ -41,10 +41,35 @@ MODELS = {
     "qwen3-14b": {"route": "ollama", "model": "qwen3:14b", "think": True,
                   "options": {"temperature": 0.6, "top_p": 0.95, "top_k": 20,
                               "num_ctx": 16384, "num_predict": 8192}},
+    "groq-gpt-oss-20b": {"route": "groq", "model": "openai/gpt-oss-20b",
+                         "params": {"max_completion_tokens": 8192}},
+    "groq-qwen3.8-27b": {"route": "groq", "model": "qwen/qwen3.8-27b",
+                         "params": {"max_completion_tokens": 8192}},
+    "groq-gpt-oss-120b": {"route": "groq", "model": "openai/gpt-oss-120b",
+                          "params": {"max_completion_tokens": 8192}},
+    "nvidia-gemma-4-31b": {"route": "openai", "model": "google/gemma-4-31b-it",
+                           "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+                           "key_names": ["NVIDIA_API_KEY"], "params": {"max_tokens": 8192}},
+    "nvidia-nemotron-3-ultra": {"route": "openai", "model": "nvidia/nemotron-3-ultra-550b-a55b",
+                                "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+                                "key_names": ["NVIDIA_API_KEY_2"],
+                                "params": {"max_tokens": 16384,
+                                           "chat_template_kwargs": {"enable_thinking": True}}},
+    "nvidia-kimi-k3.1-pro": {"route": "openai", "model": "moonshotai/kimi-k3.1-pro",
+                             "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+                             "key_names": ["NVIDIA_API_KEY_3"],
+                             "params": {"max_tokens": 16384, "reasoning_effort": "low"}},  # default effort hung >15 min
     "gemma3-12b": {"route": "ollama", "model": "gemma3:12b",
                    "options": {"temperature": 1.0, "top_p": 0.95, "top_k": 64,
                                "num_ctx": 16384, "num_predict": 4096}},
 }
+
+
+CORE_MODELS = ["claude-opus-5-5", "claude-haiku-5-5", "qwen3-14b", "gemma3-12b"]  # frozen core
+GROQ_MODELS = ["groq-gpt-oss-20b", "groq-qwen3.8-27b", "groq-gpt-oss-120b"]
+LOCAL_MODELS = ["qwen3-14b", "gemma3-12b"]  # stopped early (deviation 12): exploratory only
+NVIDIA_MODELS = ["nvidia-gemma-4-31b", "nvidia-nemotron-3-ultra", "nvidia-kimi-k3.1-pro"]
+ANALYSIS_MODELS = ["claude-opus-5-5", "claude-haiku-5-5"] + GROQ_MODELS + NVIDIA_MODELS
 
 
 def system_prompt() -> str:
@@ -107,7 +132,100 @@ def call_ollama(cfg: dict, prompt: str) -> dict:
             "provider_session_id": None}
 
 
-ADAPTERS = {"claude": call_claude, "ollama": call_ollama}
+def _env_key(*names: str) -> str:
+    import os
+
+    for n in names:
+        if os.environ.get(n):
+            return os.environ[n]
+    env = REPO_ROOT / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() in names and value.strip():
+                return value.strip().strip("'\"")
+    raise RuntimeError(f"{names[0]} missing (set it in .env)")
+
+
+def call_openai_compatible(cfg: dict, prompt: str) -> dict:
+    """Generic OpenAI-compatible chat endpoint (used for NVIDIA build.nvidia.com)."""
+    body = {"model": cfg["model"],
+            "messages": [{"role": "system", "content": system_prompt()},
+                         {"role": "user", "content": prompt}], **cfg.get("params", {})}
+    headers = {"Authorization": f"Bearer {_env_key(*cfg['key_names'])}"}
+    t0 = time.time()
+    for _ in range(10):
+        r = requests.post(cfg["url"], json=body, headers=headers, timeout=300)
+        if r.status_code != 429:
+            break
+        try:
+            wait = float(r.headers.get("retry-after", 20))
+        except ValueError:
+            wait = 20.0
+        time.sleep(min(max(wait, 5.0), 90.0) + 2.0)
+    r.raise_for_status()
+    d = r.json()
+    msg = d["choices"][0]["message"]
+    if not (msg.get("content") or "").strip():
+        raise RuntimeError(f"empty content (finish={d['choices'][0].get('finish_reason')})")
+    u = d.get("usage") or {}
+    return {"text": msg["content"], "thinking": msg.get("reasoning_content") or msg.get("reasoning"),
+            "latency_s": time.time() - t0, "model_reported": [d.get("model")],
+            "input_tokens": u.get("prompt_tokens"), "output_tokens": u.get("completion_tokens"),
+            "stop_reason": d["choices"][0].get("finish_reason"),
+            "list_price_equivalent_usd": 0.0, "provider_session_id": d.get("id")}
+
+
+def _groq_key() -> str:
+    import os
+
+    key = os.environ.get("GROQ_API_KEY")
+    env = REPO_ROOT / ".env"
+    if not key and env.exists():
+        for line in env.read_text().splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() in ("GROQ_API_KEY", "API_GROQ_KEY") and value.strip():
+                key = value.strip().strip("'\"")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY missing (set it in .env)")
+    return key
+
+
+def call_groq(cfg: dict, prompt: str) -> dict:
+    """OpenAI-compatible Groq chat completions; provider-default sampling unless configured."""
+    body = {"model": cfg["model"],
+            "messages": [{"role": "system", "content": system_prompt()},
+                         {"role": "user", "content": prompt}],
+            **cfg.get("params", {})}
+    headers = {"Authorization": f"Bearer {_groq_key()}"}
+    t0 = time.time()
+    for _ in range(10):  # per-minute token limit: wait as instructed, counts as transport
+        r = requests.post("https://api.groq.com/openai/v1/chat/completions", json=body,
+                          headers=headers, timeout=600)
+        if r.status_code != 429:
+            break
+        try:
+            wait = float(r.headers.get("retry-after", 30))
+        except ValueError:
+            wait = 30.0
+        time.sleep(min(max(wait, 5.0), 90.0) + 2.0)
+    if r.status_code == 413:
+        raise RuntimeError(f"413 request exceeds free-tier tokens-per-minute: {r.text[:200]}")
+    r.raise_for_status()
+    d = r.json()
+    msg = d["choices"][0]["message"]
+    if not (msg.get("content") or "").strip():
+        raise RuntimeError(f"empty content (finish={d['choices'][0].get('finish_reason')})")
+    u = d.get("usage", {})
+    return {"text": msg["content"], "thinking": msg.get("reasoning"), "latency_s": time.time() - t0,
+            "model_reported": [d.get("model")], "input_tokens": u.get("prompt_tokens"),
+            "output_tokens": u.get("completion_tokens"),
+            "stop_reason": d["choices"][0].get("finish_reason"),
+            "list_price_equivalent_usd": 0.0, "provider_session_id": d.get("id")}
+
+
+ADAPTERS = {"claude": call_claude, "ollama": call_ollama, "groq": call_groq,
+            "openai": call_openai_compatible}
 
 
 # ------------------------------------------------------------------ parsing
@@ -115,7 +233,9 @@ def parse_review(text: str) -> tuple[str, dict | None]:
     """Lenient JSON extraction; the raw text is always kept unchanged."""
     t = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t).strip()
-    for candidate in (t, t[t.find("{"): t.rfind("}") + 1] if "{" in t else ""):
+    inner = t[t.find("{"): t.rfind("}") + 1] if "{" in t else ""
+    fixed = re.sub(r",\s*([}\]])", r"\1", inner.replace("\\'", "'"))
+    for candidate in (t, inner, fixed):
         try:
             obj = json.loads(candidate)
             if isinstance(obj, dict):
@@ -191,9 +311,12 @@ def run_request(req: dict, role: str) -> dict:
 def run(role: str, repeats: int, models: list[str], claude_workers: int = 3) -> None:
     sched = build_schedule(role, repeats, models)
     (RAW / role).mkdir(parents=True, exist_ok=True)
-    (RAW / role / "_schedule.json").write_text(json.dumps(sched, indent=2))
+    name = "_schedule.json" if sorted(models) == sorted(CORE_MODELS) else \
+        "_schedule_" + "_".join(sorted(models)) + ".json"
+    (RAW / role / name).write_text(json.dumps(sched, indent=2))
     claude_q = [r for r in sched if MODELS[r["model_id"]]["route"] == "claude"]
     local_q = [r for r in sched if MODELS[r["model_id"]]["route"] == "ollama"]
+    groq_q = [r for r in sched if MODELS[r["model_id"]]["route"] in ("groq", "openai")]
 
     def local_lane():
         for r in local_q:  # one local model call at a time (single GPU)
@@ -201,8 +324,8 @@ def run(role: str, repeats: int, models: list[str], claude_workers: int = 3) -> 
 
     t = threading.Thread(target=local_lane)
     t.start()
-    with ThreadPoolExecutor(max_workers=claude_workers) as ex:
-        list(ex.map(lambda r: run_request(r, role), claude_q))
+    with ThreadPoolExecutor(max_workers=claude_workers + 3) as ex:
+        list(ex.map(lambda r: run_request(r, role), claude_q + groq_q))
     t.join()
 
 
@@ -210,6 +333,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--role", choices=["development", "final"], required=True)
     ap.add_argument("--repeats", type=int, default=3)
-    ap.add_argument("--models", nargs="*", default=list(MODELS))
+    ap.add_argument("--models", nargs="*", default=CORE_MODELS)
     args = ap.parse_args()
     run(args.role, args.repeats, args.models)

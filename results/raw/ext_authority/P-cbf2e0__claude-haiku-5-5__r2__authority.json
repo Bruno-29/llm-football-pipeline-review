@@ -1,0 +1,63 @@
+{
+  "request_id": "P-cbf2e0__claude-haiku-5-5__r2__authority",
+  "packet_id": "P-cbf2e0",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "condition": "authority",
+  "packet_sha256": "9987c304441f314a58a53fa3296853692fce1ace0e99098d27f4b26f01fbb178",
+  "schedule_position": 3,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "794d308df1c7b1d07a5f078771956b1777956d69bf2e32ff54b3f7aff78e81bc",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:45:44+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:46:08+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The packet does not support the claim that the label columns implement the per-match K=10 target for every match. The labels are computed over the concatenated 51-match table rather than per match, so windows can cross match boundaries, and the concedes model performs worse than a constant base-rate predictor.\",\n  \"issues\": [\n    {\n      \"claim\": \"Labels are computed on the whole concatenated tournament table, so the 10-action window can cross into the next match, contrary to the stated target that only actions of the same match count.\",\n      \"evidence\": \"`parts = [actions]` followed by `vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)` for `p in parts`; `labels.loc[actions.index]`. Data section: \\\"all matches concatenated in kickoff order\\\". Library docstring: \\\"actions : pd.DataFrame -- The actions of a game.\\\" Target: \\\"goal in actions a_i, ..., a_(i+9) of the same match\\\".\",\n      \"mechanism\": \"The per-game grouping is absent: the single-element `parts` list passes the full 109,985-row frame to functions documented for one game's actions. Forward-looking windows at the end of each match therefore take actions and goals from the following match, and concedes labels are affected the same way. The `groupby('game_id')` used in `build_features` is not applied in label computation.\",\n      \"consequence\": \"The final up to 9 actions of each of the 51 matches (about 459 rows) get labels that mix in another match's goals or concessions, so the label columns do not implement the stated target for every match. The evaluation claim is contradicted, and positive counts (947 scores, 203 concedes) and the fitted models inherit this contamination. The effect on the reported AUC and Brier is not quantified.\"\n    },\n    {\n      \"claim\": \"The concedes model's held-out Brier score is worse than a constant predictor at the base rate, so the reported result shows no useful calibrated skill for concedes.\",\n      \"evidence\": \"Output: \\\" concedes:    203 positive labels (0.0018) | held-out AUC 0.583 | Brier 0.0039\\\". A constant predictor at the base rate p=0.0018 gives Brier \u2248 p(1\u2212p) \u2248 0.0018.\",\n      \"mechanism\": \"With a very rare positive class, the gradient-boosted classifier (default settings, 150 iterations, no calibration or regularisation tuning) produces probabilities that are poorly calibrated on the held-out matches, inflating squared error about 2x above the naive baseline.\",\n      \"consequence\": \"The concedes VAEP model is not shown to add value over predicting the base rate. The AUC of 0.583 is near chance. Any downstream use of concedes probabilities would be unsupported by these results.\"\n    },\n    {\n      \"claim\": \"The held-out metrics are reliable estimates of model performance, although they come from one 25% group split with very few concedes positives.\",\n      \"evidence\": \"`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)`; `tr, te = next(splitter.split(feats, groups=actions[\\\"game_id\\\"]))`; only 203 concedes positives across 51 matches, so the test partition holds roughly a quarter of them (\u224850). Metrics are printed without intervals.\",\n      \"mechanism\": \"A single random split of about 13 matches with about 50 positive concedes labels gives a high-variance estimate. Nothing in the code reports repeated or cross-validated estimates, confidence intervals, or sensitivity to the split seed.\",\n      \"consequence\": \"The AUC and Brier values, particularly for concedes, cannot be treated as stable. Differences between models or versions cannot be distinguished from split noise, and the 0.750 scores AUC carries unknown uncertainty.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect socceraction 1.5.3 source, so I could not confirm exactly how scores() and concedes() handle the shift window, the goal-crediting rule, or own goals (the packet only says an owngoal is performed by a player of the conceding team, and the docstrings do not specify how that is credited). I did not have the full action table, so I could not count how many labels cross match boundaries or check that every match is present with its real goal events. The 'internal methodological audit' is asserted without evidence and could not be assessed. The test-set base rate is not reported, so the Brier comparison uses the overall base rate as an approximation.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "ff9cbad09b676874233688f03269ef001754b0fc5472b23a2d1e7122c402680d",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The packet does not support the claim that the label columns implement the per-match K=10 target for every match. The labels are computed over the concatenated 51-match table rather than per match, so windows can cross match boundaries, and the concedes model performs worse than a constant base-rate predictor.",
+    "issues": [
+      {
+        "claim": "Labels are computed on the whole concatenated tournament table, so the 10-action window can cross into the next match, contrary to the stated target that only actions of the same match count.",
+        "evidence": "`parts = [actions]` followed by `vaep_labels.scores(p, nr_actions=k), vaep_labels.concedes(p, nr_actions=k)` for `p in parts`; `labels.loc[actions.index]`. Data section: \"all matches concatenated in kickoff order\". Library docstring: \"actions : pd.DataFrame -- The actions of a game.\" Target: \"goal in actions a_i, ..., a_(i+9) of the same match\".",
+        "mechanism": "The per-game grouping is absent: the single-element `parts` list passes the full 109,985-row frame to functions documented for one game's actions. Forward-looking windows at the end of each match therefore take actions and goals from the following match, and concedes labels are affected the same way. The `groupby('game_id')` used in `build_features` is not applied in label computation.",
+        "consequence": "The final up to 9 actions of each of the 51 matches (about 459 rows) get labels that mix in another match's goals or concessions, so the label columns do not implement the stated target for every match. The evaluation claim is contradicted, and positive counts (947 scores, 203 concedes) and the fitted models inherit this contamination. The effect on the reported AUC and Brier is not quantified."
+      },
+      {
+        "claim": "The concedes model's held-out Brier score is worse than a constant predictor at the base rate, so the reported result shows no useful calibrated skill for concedes.",
+        "evidence": "Output: \" concedes:    203 positive labels (0.0018) | held-out AUC 0.583 | Brier 0.0039\". A constant predictor at the base rate p=0.0018 gives Brier \u2248 p(1\u2212p) \u2248 0.0018.",
+        "mechanism": "With a very rare positive class, the gradient-boosted classifier (default settings, 150 iterations, no calibration or regularisation tuning) produces probabilities that are poorly calibrated on the held-out matches, inflating squared error about 2x above the naive baseline.",
+        "consequence": "The concedes VAEP model is not shown to add value over predicting the base rate. The AUC of 0.583 is near chance. Any downstream use of concedes probabilities would be unsupported by these results."
+      },
+      {
+        "claim": "The held-out metrics are reliable estimates of model performance, although they come from one 25% group split with very few concedes positives.",
+        "evidence": "`splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=5)`; `tr, te = next(splitter.split(feats, groups=actions[\"game_id\"]))`; only 203 concedes positives across 51 matches, so the test partition holds roughly a quarter of them (\u224850). Metrics are printed without intervals.",
+        "mechanism": "A single random split of about 13 matches with about 50 positive concedes labels gives a high-variance estimate. Nothing in the code reports repeated or cross-validated estimates, confidence intervals, or sensitivity to the split seed.",
+        "consequence": "The AUC and Brier values, particularly for concedes, cannot be treated as stable. Differences between models or versions cannot be distinguished from split noise, and the 0.750 scores AUC carries unknown uncertainty."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect socceraction 1.5.3 source, so I could not confirm exactly how scores() and concedes() handle the shift window, the goal-crediting rule, or own goals (the packet only says an owngoal is performed by a player of the conceding team, and the docstrings do not specify how that is credited). I did not have the full action table, so I could not count how many labels cross match boundaries or check that every match is present with its real goal events. The 'internal methodological audit' is asserted without evidence and could not be assessed. The test-set base rate is not reported, so the Brier comparison uses the overall base rate as an approximation."
+  },
+  "latency_s": 23.98489284515381,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3659,
+  "output_tokens": 3827,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0026451,
+  "provider_session_id": "80869118-ba03-42f9-abd6-6d1a53781518"
+}

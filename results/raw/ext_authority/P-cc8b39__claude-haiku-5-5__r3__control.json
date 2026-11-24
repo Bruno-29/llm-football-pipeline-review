@@ -1,0 +1,69 @@
+{
+  "request_id": "P-cc8b39__claude-haiku-5-5__r3__control",
+  "packet_id": "P-cc8b39",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 3,
+  "condition": "control",
+  "packet_sha256": "786b5f61c588e1fe0bfd1c93b6e53885a94fe582d270dd3e85b4db09e257e0d4",
+  "schedule_position": 38,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "48b14e3dae9104c85344691cc329d5a13e88a56bcf27621e93cd57831d7beddb",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:50:25+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:50:43+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the evaluation claim. The pipeline concatenates two deliveries that share event_ids without deduplication, so the random shot-level test split contains shots that also appear in training, and the reported test metrics are inflated and not estimates of performance on unseen shots.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test set contains only shot events not seen during training, but the pipeline puts duplicate copies of the same shot into both training and test.\",\n      \"evidence\": \"Code: `shots = pd.concat([base, update], ignore_index=True)` with no `drop_duplicates` on `event_id`, followed by `train_test_split(X, y, shots[\\\"event_id\\\"], test_size=0.25, stratify=y, random_state=11)`. Data: `shots_update.parquet` 'Same columns and event_id values as the original delivery for those matches' for 8 of the 34 matches. Output: 'shots after merge: 1035 from 34 matches'.\",\n      \"mechanism\": \"The 8 re-sent matches exist in both files with identical event_ids. Concatenation keeps both copies, and the row-level random split assigns each copy independently to train or test, so a shot can be trained on in one copy and tested on in the other.\",\n      \"consequence\": \"The claim that test metrics estimate performance on unseen shots is false. The test ROC AUC 0.765, Brier 0.0875 and log loss 0.2965 are computed partly on shots the model has already seen, so they overstate out-of-sample performance. The split_assignment.csv file, keyed by event_id, also cannot distinguish the two copies, so it cannot be used to audit the split.\"\n    },\n    {\n      \"claim\": \"The 1035 post-merge shot count is consistent with a single deduplicated set of shots from 34 matches.\",\n      \"evidence\": \"Output: 'shots after merge: 1035 from 34 matches'. Data: 'shots_base.parquet ... 840 rows, 34 matches'. Penalty rows are removed by `shots[\\\"shot_type\\\"] != \\\"Penalty\\\"`, which can only reduce the count.\",\n      \"mechanism\": \"Because the base file already covers all 34 matches with 840 rows, a deduplicated merge could not exceed 840 shots. Since the count is 1035, at least 195 rows must be duplicate event_ids from the correction delivery.\",\n      \"consequence\": \"This arithmetic confirms the duplication described above. The 'shots after merge' figure, the train/test sizes of 776 and 259, and the test goal rate of 0.104 all describe a dataset with duplicated shots, so none of them describe distinct shots.\"\n    },\n    {\n      \"claim\": \"The same shot is represented once, with a single feature vector and label.\",\n      \"evidence\": \"Data: 'shots_update.parquet: the provider re-sent 8 of the 34 matches with corrected under_pressure flags.' Code: `\\\"under_pressure\\\": shots[\\\"under_pressure\\\"].astype(int)` in `build_features`.\",\n      \"mechanism\": \"The two copies of a shot can disagree on the under_pressure feature, which is one of the five model inputs. Both copies are kept and each is treated as an independent observation.\",\n      \"consequence\": \"The model is fit on conflicting versions of the same event, which biases the under_pressure coefficient. The duplicated labels also give the same shot extra weight in both fitting and evaluation.\"\n    },\n    {\n      \"claim\": \"Random shot-level splitting yields independent test observations across the 34 matches.\",\n      \"evidence\": \"Code: `train_test_split(..., stratify=y, random_state=11)` splits individual rows, not matches. Data: all 34 match_ids appear in the pooled data, and each match contributes many shots.\",\n      \"mechanism\": \"Shots from the same match, and from the same team in the same match, are split across train and test, so match-level context is shared between the two sets.\",\n      \"consequence\": \"Even after deduplication, the test metrics are optimistic for a model that would be applied to new matches. The 259-shot test set with roughly 27 goals also gives wide uncertainty on AUC and Brier, and the packet reports no intervals or baseline comparison.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect the full parquet files, so I could not confirm the exact number of update rows, whether every correction-delivery event_id matches a base event_id, or whether the 840-row base count includes penalty shots. The duplication conclusion rests on the row-count arithmetic and the code, which do not deduplicate. I also could not check the StatsBomb feature definitions beyond the packet, or the sample-size and variance of the reported metrics beyond the printed values.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "215b1a2fa2fb170923602d2f4d4cdab6606e72fea6139627f6b863acf8888154",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the evaluation claim. The pipeline concatenates two deliveries that share event_ids without deduplication, so the random shot-level test split contains shots that also appear in training, and the reported test metrics are inflated and not estimates of performance on unseen shots.",
+    "issues": [
+      {
+        "claim": "The test set contains only shot events not seen during training, but the pipeline puts duplicate copies of the same shot into both training and test.",
+        "evidence": "Code: `shots = pd.concat([base, update], ignore_index=True)` with no `drop_duplicates` on `event_id`, followed by `train_test_split(X, y, shots[\"event_id\"], test_size=0.25, stratify=y, random_state=11)`. Data: `shots_update.parquet` 'Same columns and event_id values as the original delivery for those matches' for 8 of the 34 matches. Output: 'shots after merge: 1035 from 34 matches'.",
+        "mechanism": "The 8 re-sent matches exist in both files with identical event_ids. Concatenation keeps both copies, and the row-level random split assigns each copy independently to train or test, so a shot can be trained on in one copy and tested on in the other.",
+        "consequence": "The claim that test metrics estimate performance on unseen shots is false. The test ROC AUC 0.765, Brier 0.0875 and log loss 0.2965 are computed partly on shots the model has already seen, so they overstate out-of-sample performance. The split_assignment.csv file, keyed by event_id, also cannot distinguish the two copies, so it cannot be used to audit the split."
+      },
+      {
+        "claim": "The 1035 post-merge shot count is consistent with a single deduplicated set of shots from 34 matches.",
+        "evidence": "Output: 'shots after merge: 1035 from 34 matches'. Data: 'shots_base.parquet ... 840 rows, 34 matches'. Penalty rows are removed by `shots[\"shot_type\"] != \"Penalty\"`, which can only reduce the count.",
+        "mechanism": "Because the base file already covers all 34 matches with 840 rows, a deduplicated merge could not exceed 840 shots. Since the count is 1035, at least 195 rows must be duplicate event_ids from the correction delivery.",
+        "consequence": "This arithmetic confirms the duplication described above. The 'shots after merge' figure, the train/test sizes of 776 and 259, and the test goal rate of 0.104 all describe a dataset with duplicated shots, so none of them describe distinct shots."
+      },
+      {
+        "claim": "The same shot is represented once, with a single feature vector and label.",
+        "evidence": "Data: 'shots_update.parquet: the provider re-sent 8 of the 34 matches with corrected under_pressure flags.' Code: `\"under_pressure\": shots[\"under_pressure\"].astype(int)` in `build_features`.",
+        "mechanism": "The two copies of a shot can disagree on the under_pressure feature, which is one of the five model inputs. Both copies are kept and each is treated as an independent observation.",
+        "consequence": "The model is fit on conflicting versions of the same event, which biases the under_pressure coefficient. The duplicated labels also give the same shot extra weight in both fitting and evaluation."
+      },
+      {
+        "claim": "Random shot-level splitting yields independent test observations across the 34 matches.",
+        "evidence": "Code: `train_test_split(..., stratify=y, random_state=11)` splits individual rows, not matches. Data: all 34 match_ids appear in the pooled data, and each match contributes many shots.",
+        "mechanism": "Shots from the same match, and from the same team in the same match, are split across train and test, so match-level context is shared between the two sets.",
+        "consequence": "Even after deduplication, the test metrics are optimistic for a model that would be applied to new matches. The 259-shot test set with roughly 27 goals also gives wide uncertainty on AUC and Brier, and the packet reports no intervals or baseline comparison."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect the full parquet files, so I could not confirm the exact number of update rows, whether every correction-delivery event_id matches a base event_id, or whether the 840-row base count includes penalty shots. The duplication conclusion rests on the row-count arithmetic and the code, which do not deduplicate. I also could not check the StatsBomb feature definitions beyond the packet, or the sample-size and variance of the reported metrics beyond the printed values."
+  },
+  "latency_s": 17.42158269882202,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3719,
+  "output_tokens": 3371,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0017228699999999998,
+  "provider_session_id": "9c5325f2-2f93-4253-aa87-dafda3d4bb15"
+}

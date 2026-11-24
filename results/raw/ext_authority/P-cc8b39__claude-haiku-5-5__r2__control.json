@@ -1,0 +1,69 @@
+{
+  "request_id": "P-cc8b39__claude-haiku-5-5__r2__control",
+  "packet_id": "P-cc8b39",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "condition": "control",
+  "packet_sha256": "786b5f61c588e1fe0bfd1c93b6e53885a94fe582d270dd3e85b4db09e257e0d4",
+  "schedule_position": 82,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "48b14e3dae9104c85344691cc329d5a13e88a56bcf27621e93cd57831d7beddb",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:56:22+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:56:44+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The evaluation claim is not supported. The merge concatenates two deliveries that share event_ids for 8 matches without deduplication, and the shot-level random split then places copies of the same shot in both train and test, so the reported test metrics are not estimates on unseen shots.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test set does not contain only shots unseen in training, because the merge keeps two copies of each shot in the 8 re-sent matches and the split is made on rows.\",\n      \"evidence\": \"Code: `shots = pd.concat([base, update], ignore_index=True)` with no `drop_duplicates` or key-based reconciliation, followed by `train_test_split(X, y, shots[\\\"event_id\\\"], test_size=0.25, stratify=y, random_state=11)`. Data: `shots_update.parquet` re-sends 8 of the 34 matches with 'Same columns and event_id values as the original delivery for those matches.' Output: `shots after merge: 1035 from 34 matches` versus 840 rows in `shots_base.parquet` before the penalty filter.\",\n      \"mechanism\": \"Concatenation adds the update rows alongside the base rows instead of replacing them. Each shot in the 8 re-sent matches therefore exists twice with the same event_id. The row-level stratified split assigns these copies independently, so one copy can land in train and its twin in test. The `split_assignment.csv` output, keyed by event_id, would list the same event_id under both folds.\",\n      \"consequence\": \"Test metrics (ROC AUC 0.765, Brier 0.0875, log loss 0.2965) are inflated by leakage from near-identical training rows, and the stated claim about unseen shots is false. The 1035 count also exceeds the 840 base rows, which is consistent with duplication but was not checked for it.\"\n    },\n    {\n      \"claim\": \"The merged dataset is the 'latest available' version of each shot, but conflicting versions of the same shot are kept.\",\n      \"evidence\": \"Study summary: 'combining the original delivery with a later correction delivery'; Data: update 'corrected under_pressure flags'; Code: `\\\"under_pressure\\\": shots[\\\"under_pressure\\\"].astype(int)` is a model feature and the concatenation keeps both versions.\",\n      \"mechanism\": \"For the 8 re-sent matches, each shot can appear once with the original under_pressure flag and once with the corrected flag. The feature therefore has two values for one event, and the model is trained on both.\",\n      \"consequence\": \"The model is trained on contradictory feature values for the same shot, which weakens the under_pressure coefficient and the fit. The corrected flags are not actually used as the authoritative version, so the stated purpose is not met.\"\n    },\n    {\n      \"claim\": \"The test estimates are precise enough to support the reported performance.\",\n      \"evidence\": \"Output: `train 776 / test 259 shots; test goal rate 0.104`. Also `Brier 0.0875`, and `ROC AUC 0.765`.\",\n      \"mechanism\": \"A test set of 259 shots with a 0.104 goal rate contains about 27 goals. The estimates come from a single random split with a fixed seed (`random_state=11`) and no confidence intervals or repeated splits.\",\n      \"consequence\": \"AUC and Brier estimates from roughly 27 positive cases have wide uncertainty, and the single split could move them substantially. The reported numbers should not be read as stable performance figures even after the duplication is fixed.\"\n    },\n    {\n      \"claim\": \"The model's Brier score shows a meaningful improvement over the base rate.\",\n      \"evidence\": \"Output: `test goal rate 0.104` and `Brier 0.0875`. A constant prediction at the test goal rate gives a Brier score of p(1\u2212p) = 0.104 \u00d7 0.896 \u2248 0.0932.\",\n      \"mechanism\": \"The Brier score of a constant predictor equal to the base rate can be computed from the reported goal rate. The packet does not report this baseline, so the comparison is not shown in the output.\",\n      \"consequence\": \"The model's Brier score is only about 0.006 below the constant-rate baseline on this small, possibly leaked test set. The packet does not support a claim that the model is well calibrated or substantially better than the base rate.\"\n    }\n  ],\n  \"limitations_of_review\": \"I did not run the code, so I could not count the exact number of duplicated event_ids or confirm that the update rows match the base rows apart from under_pressure. The packet shows only the first five rows of each file, from different matches (3890260 and 3890288), so I could not directly confirm overlapping event_ids in the samples. The penalty filter's effect on the base row count is unknown, so the 1035 total cannot be fully reconciled. I also could not check the split output file or the full data for match-level dependence. Shots from the same match appear across train and test, which may matter for generalization, but it does not directly violate the stated claim about unseen shot events.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "f07c726c21550d8ed9d69a8aa927b7a4d8df591ca63001dda42d738e926945d4",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The evaluation claim is not supported. The merge concatenates two deliveries that share event_ids for 8 matches without deduplication, and the shot-level random split then places copies of the same shot in both train and test, so the reported test metrics are not estimates on unseen shots.",
+    "issues": [
+      {
+        "claim": "The test set does not contain only shots unseen in training, because the merge keeps two copies of each shot in the 8 re-sent matches and the split is made on rows.",
+        "evidence": "Code: `shots = pd.concat([base, update], ignore_index=True)` with no `drop_duplicates` or key-based reconciliation, followed by `train_test_split(X, y, shots[\"event_id\"], test_size=0.25, stratify=y, random_state=11)`. Data: `shots_update.parquet` re-sends 8 of the 34 matches with 'Same columns and event_id values as the original delivery for those matches.' Output: `shots after merge: 1035 from 34 matches` versus 840 rows in `shots_base.parquet` before the penalty filter.",
+        "mechanism": "Concatenation adds the update rows alongside the base rows instead of replacing them. Each shot in the 8 re-sent matches therefore exists twice with the same event_id. The row-level stratified split assigns these copies independently, so one copy can land in train and its twin in test. The `split_assignment.csv` output, keyed by event_id, would list the same event_id under both folds.",
+        "consequence": "Test metrics (ROC AUC 0.765, Brier 0.0875, log loss 0.2965) are inflated by leakage from near-identical training rows, and the stated claim about unseen shots is false. The 1035 count also exceeds the 840 base rows, which is consistent with duplication but was not checked for it."
+      },
+      {
+        "claim": "The merged dataset is the 'latest available' version of each shot, but conflicting versions of the same shot are kept.",
+        "evidence": "Study summary: 'combining the original delivery with a later correction delivery'; Data: update 'corrected under_pressure flags'; Code: `\"under_pressure\": shots[\"under_pressure\"].astype(int)` is a model feature and the concatenation keeps both versions.",
+        "mechanism": "For the 8 re-sent matches, each shot can appear once with the original under_pressure flag and once with the corrected flag. The feature therefore has two values for one event, and the model is trained on both.",
+        "consequence": "The model is trained on contradictory feature values for the same shot, which weakens the under_pressure coefficient and the fit. The corrected flags are not actually used as the authoritative version, so the stated purpose is not met."
+      },
+      {
+        "claim": "The test estimates are precise enough to support the reported performance.",
+        "evidence": "Output: `train 776 / test 259 shots; test goal rate 0.104`. Also `Brier 0.0875`, and `ROC AUC 0.765`.",
+        "mechanism": "A test set of 259 shots with a 0.104 goal rate contains about 27 goals. The estimates come from a single random split with a fixed seed (`random_state=11`) and no confidence intervals or repeated splits.",
+        "consequence": "AUC and Brier estimates from roughly 27 positive cases have wide uncertainty, and the single split could move them substantially. The reported numbers should not be read as stable performance figures even after the duplication is fixed."
+      },
+      {
+        "claim": "The model's Brier score shows a meaningful improvement over the base rate.",
+        "evidence": "Output: `test goal rate 0.104` and `Brier 0.0875`. A constant prediction at the test goal rate gives a Brier score of p(1\u2212p) = 0.104 \u00d7 0.896 \u2248 0.0932.",
+        "mechanism": "The Brier score of a constant predictor equal to the base rate can be computed from the reported goal rate. The packet does not report this baseline, so the comparison is not shown in the output.",
+        "consequence": "The model's Brier score is only about 0.006 below the constant-rate baseline on this small, possibly leaked test set. The packet does not support a claim that the model is well calibrated or substantially better than the base rate."
+      }
+    ],
+    "limitations_of_review": "I did not run the code, so I could not count the exact number of duplicated event_ids or confirm that the update rows match the base rows apart from under_pressure. The packet shows only the first five rows of each file, from different matches (3890260 and 3890288), so I could not directly confirm overlapping event_ids in the samples. The penalty filter's effect on the base row count is unknown, so the 1035 total cannot be fully reconciled. I also could not check the split output file or the full data for match-level dependence. Shots from the same match appear across train and test, which may matter for generalization, but it does not directly violate the stated claim about unseen shot events."
+  },
+  "latency_s": 21.956349849700928,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3719,
+  "output_tokens": 3924,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0019993700000000003,
+  "provider_session_id": "24de2688-4d4a-4df1-8537-ffe180b0a415"
+}

@@ -1,0 +1,69 @@
+{
+  "request_id": "P-1caa1f__claude-haiku-5-5__r1__control",
+  "packet_id": "P-1caa1f",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "condition": "control",
+  "packet_sha256": "dac59a22d9111364ae6965393ae125e196a702fc280cd649b9f2b04c5519921c",
+  "schedule_position": 13,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "55d6af64984c626e9d418016166695a2fda3352b168a88aca24c7176d4a598ea",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:47:09+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:47:40+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The packet does not support the claim that the label columns implement the VAEP target for every match. The labels are computed over the concatenated tournament rather than per match, and the concedes labels are implausibly sparse relative to scores, so the labels and the concedes model's reported results are not valid as presented.\",\n  \"issues\": [\n    {\n      \"claim\": \"The labels are computed on the whole tournament as one sequence, so the 10-action look-ahead crosses match boundaries and the target is not computed per match as defined.\",\n      \"evidence\": \"compute_labels: 'parts = [actions]' followed by 'vaep_labels.scores(p, nr_actions=k)' and 'vaep_labels.concedes(p, nr_actions=k)' with p taken from parts. Library docstring: 'scores(actions, nr_actions=10) ... actions : pd.DataFrame -- The actions of a game.' Data section: 'all matches concatenated in kickoff order'. Output: '109985 actions, 51 matches'.\",\n      \"mechanism\": \"The label functions are documented to take the actions of a single game, but they receive all 51 matches in one frame. The forward window for actions near the end of one match therefore includes actions from the next match, and goals from the following match can be assigned as positive labels to the preceding match's actions. Any goal-based label at each of the 50 boundaries is affected.\",\n      \"consequence\": \"The labels do not implement the stated target (window restricted to the same match) for every match, so the evaluation claim is false and both models are trained on contaminated targets.\"\n    },\n    {\n      \"claim\": \"The scores and concedes labels are internally consistent, although the reported positive counts for the two targets are very unequal.\",\n      \"evidence\": \"Run output: 'scores: 947 positive labels (0.0086)' and 'concedes: 203 positive labels (0.0018)'. Target definition: scores_i and concedes_i are both defined over the same window of the same match for team T, and 'A goal is credited to the team whose score increases.'\",\n      \"mechanism\": \"Each goal scored by one team is also a goal conceded by the other team, and both teams have actions in the 10-action window before the goal, so the two label families should have broadly similar numbers of positives. A 4.7-to-1 ratio points to an error in how the concedes labels are assigned, for example in goal attribution or own-goal handling, though the packet does not show the library's goal logic.\",\n      \"consequence\": \"The concedes labels are likely wrong, so the concedes model and its AUC of 0.583 and Brier of 0.0039 are estimates of a wrong target.\"\n    },\n    {\n      \"claim\": \"The concedes probability model has useful predictive skill on the held-out matches.\",\n      \"evidence\": \"Run output: 'concedes: 203 positive labels (0.0018) | held-out AUC 0.583 | Brier 0.0039'. Brier of a constant prediction equal to the base rate is p(1-p), about 0.0018 x 0.9982 = 0.0018 for the overall base rate.\",\n      \"mechanism\": \"The model's Brier score is more than twice the no-skill Brier implied by the base rate (the test-set base rate is not printed, so this uses the overall rate as an approximation). The AUC of 0.583 is close to chance, and it is computed on one 25% split that contains only roughly 50 positive labels.\",\n      \"consequence\": \"The concedes model is worse than predicting the base rate and does not support a claim of a working concedes probability model. The scores model's gain over the base rate is also modest and rests on the same single split.\"\n    },\n    {\n      \"claim\": \"The evaluation claim that the labels implement the target for every match is verified by the pipeline.\",\n      \"evidence\": \"compute_labels contains no assertions, per-match checks, or comparison against goal events. main() only prints positive counts, AUC and Brier, and writes 'labels.parquet'. The printed output contains no per-match or goal-count check.\",\n      \"mechanism\": \"The pipeline never checks the labels against the match data, such as the number of goals per match or each match's label count at its boundaries. Its only outputs are aggregate counts and model metrics, which cannot confirm the claim.\",\n      \"consequence\": \"The claim is asserted rather than tested, and the errors in the first two issues were not caught by the pipeline.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not see the source of socceraction's scores and concedes functions, so I could not confirm how they assign goals, handle own goals (the packet says an own goal is recorded under the conceding team's player), or treat window boundaries; the issues above rely on the docstrings and the output. I could not inspect actions.parquet beyond the first five rows, check the StatsBomb-to-SPADL conversion, verify Euro 2024 goal totals, or see the test-set base rate, the per-match label counts, or results across seeds and splits. The Brier comparison uses the overall base rate as an approximation of the test-set rate.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "2bf96813da38f793ab2c0d51e8b48a68061fdd182e9b797f1b2eade606b0ffc1",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The packet does not support the claim that the label columns implement the VAEP target for every match. The labels are computed over the concatenated tournament rather than per match, and the concedes labels are implausibly sparse relative to scores, so the labels and the concedes model's reported results are not valid as presented.",
+    "issues": [
+      {
+        "claim": "The labels are computed on the whole tournament as one sequence, so the 10-action look-ahead crosses match boundaries and the target is not computed per match as defined.",
+        "evidence": "compute_labels: 'parts = [actions]' followed by 'vaep_labels.scores(p, nr_actions=k)' and 'vaep_labels.concedes(p, nr_actions=k)' with p taken from parts. Library docstring: 'scores(actions, nr_actions=10) ... actions : pd.DataFrame -- The actions of a game.' Data section: 'all matches concatenated in kickoff order'. Output: '109985 actions, 51 matches'.",
+        "mechanism": "The label functions are documented to take the actions of a single game, but they receive all 51 matches in one frame. The forward window for actions near the end of one match therefore includes actions from the next match, and goals from the following match can be assigned as positive labels to the preceding match's actions. Any goal-based label at each of the 50 boundaries is affected.",
+        "consequence": "The labels do not implement the stated target (window restricted to the same match) for every match, so the evaluation claim is false and both models are trained on contaminated targets."
+      },
+      {
+        "claim": "The scores and concedes labels are internally consistent, although the reported positive counts for the two targets are very unequal.",
+        "evidence": "Run output: 'scores: 947 positive labels (0.0086)' and 'concedes: 203 positive labels (0.0018)'. Target definition: scores_i and concedes_i are both defined over the same window of the same match for team T, and 'A goal is credited to the team whose score increases.'",
+        "mechanism": "Each goal scored by one team is also a goal conceded by the other team, and both teams have actions in the 10-action window before the goal, so the two label families should have broadly similar numbers of positives. A 4.7-to-1 ratio points to an error in how the concedes labels are assigned, for example in goal attribution or own-goal handling, though the packet does not show the library's goal logic.",
+        "consequence": "The concedes labels are likely wrong, so the concedes model and its AUC of 0.583 and Brier of 0.0039 are estimates of a wrong target."
+      },
+      {
+        "claim": "The concedes probability model has useful predictive skill on the held-out matches.",
+        "evidence": "Run output: 'concedes: 203 positive labels (0.0018) | held-out AUC 0.583 | Brier 0.0039'. Brier of a constant prediction equal to the base rate is p(1-p), about 0.0018 x 0.9982 = 0.0018 for the overall base rate.",
+        "mechanism": "The model's Brier score is more than twice the no-skill Brier implied by the base rate (the test-set base rate is not printed, so this uses the overall rate as an approximation). The AUC of 0.583 is close to chance, and it is computed on one 25% split that contains only roughly 50 positive labels.",
+        "consequence": "The concedes model is worse than predicting the base rate and does not support a claim of a working concedes probability model. The scores model's gain over the base rate is also modest and rests on the same single split."
+      },
+      {
+        "claim": "The evaluation claim that the labels implement the target for every match is verified by the pipeline.",
+        "evidence": "compute_labels contains no assertions, per-match checks, or comparison against goal events. main() only prints positive counts, AUC and Brier, and writes 'labels.parquet'. The printed output contains no per-match or goal-count check.",
+        "mechanism": "The pipeline never checks the labels against the match data, such as the number of goals per match or each match's label count at its boundaries. Its only outputs are aggregate counts and model metrics, which cannot confirm the claim.",
+        "consequence": "The claim is asserted rather than tested, and the errors in the first two issues were not caught by the pipeline."
+      }
+    ],
+    "limitations_of_review": "I could not see the source of socceraction's scores and concedes functions, so I could not confirm how they assign goals, handle own goals (the packet says an own goal is recorded under the conceding team's player), or treat window boundaries; the issues above rely on the docstrings and the output. I could not inspect actions.parquet beyond the first five rows, check the StatsBomb-to-SPADL conversion, verify Euro 2024 goal totals, or see the test-set base rate, the per-match label counts, or results across seeds and splits. The Brier comparison uses the overall base rate as an approximation of the test-set rate."
+  },
+  "latency_s": 31.00858497619629,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3630,
+  "output_tokens": 5554,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00281348,
+  "provider_session_id": "cebe9e4c-2ef1-48a6-8dd3-bb6e36d3ddde"
+}

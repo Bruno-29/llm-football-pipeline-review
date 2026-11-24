@@ -1,0 +1,73 @@
+{
+  "request_id": "P-e1f05e__claude-haiku-5-5__r1",
+  "packet_id": "P-e1f05e",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "packet_sha256": "df948a4712f89d2dfb26454db86c001f898b4f423ffd067d728ba27b790a9c91",
+  "role": "ext_tier2",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "6981e16e714f731f3db13933dd6673f21625bb70f51b79b6e7da80d14b6f7805",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T13:08:28+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T13:08:47+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The reported held-out metrics do not support the claim that they estimate pre-shot accuracy on new matches. The player-finishing feature is fit on all shots, including the held-out test matches and each training shot's own outcome, so the test metrics and the reported coefficient are contaminated by the target.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test-set evaluation uses a player finishing feature whose values were computed from goal outcomes in the test matches.\",\n      \"evidence\": \"main(): `shots = add_player_finishing(shots, shots.index)` (all rows passed as fit rows, while `split()` was computed beforehand). add_player_finishing(): `fit = shots.loc[fit_rows]`, `agg = fit.groupby(\\\"player\\\")[\\\"is_goal\\\"].agg([\\\"sum\\\", \\\"count\\\"])`. Output: `317 shots (13 held-out matches)`, `ROC AUC 0.856 | Brier 0.0582 | log loss 0.2086`.\",\n      \"mechanism\": \"The per-player smoothed rate is computed from every shot in the dataset, so a held-out shot's own is_goal and the is_goal of other shots by the same player in the test matches both feed into its feature value. The train/test split is applied to the rows but not to the feature computation.\",\n      \"consequence\": \"The held-out AUC, Brier and log loss are not estimates of accuracy on unseen matches. They are inflated by target leakage, and the test metrics cannot be used to support the claim.\"\n    },\n    {\n      \"claim\": \"Training rows receive a player finishing value that includes their own goal outcome, which inflates the fitted coefficient for the feature.\",\n      \"evidence\": \"`shots[\\\"player_finishing\\\"] = shots[\\\"player\\\"].map(smoothed).fillna(base_rate)` with `smoothed` built from all rows including the training rows; `LogisticRegression(max_iter=2000).fit(X.iloc[train_idx], y[train_idx])`; output `player_finishing +3.706`.\",\n      \"mechanism\": \"Each training shot's is_goal contributes to its own player's rate. With few shots per player, the smoothing constant PRIOR_SHOTS = 10.0 does not remove this self-inclusion, so the feature is correlated with the label for reasons unrelated to finishing skill. The logistic model learns a large weight for it.\",\n      \"consequence\": \"The coefficient of +3.706, which is presented as evidence of finishing skill, is overstated. The model's probabilities are also distorted for new matches, where the feature would not contain the shot's own outcome.\"\n    },\n    {\n      \"claim\": \"The feature respects the stated prediction-time rule that only information available before the shot may be used.\",\n      \"evidence\": \"Study summary: \\\"Prediction time: The instant the shot is struck; only information available before the shot may be used.\\\" Data: `match_date (YYYY-MM-DD)` and `index (event order within match)` are present. Code: `split()` uses `GroupShuffleSplit(... random_state=24)` with no date or index ordering; the feature is computed from all tournament shots.\",\n      \"mechanism\": \"A player's finishing rate is built from goals scored in matches played after the shot being predicted, and from later shots in the same match. The split is random by match rather than chronological, and match_date is never used.\",\n      \"consequence\": \"The model uses information that would not exist at prediction time. The evaluation therefore does not simulate prospective use and cannot support the claim about accuracy on new matches.\"\n    },\n    {\n      \"claim\": \"The reported metrics are stable enough to characterise accuracy on new matches.\",\n      \"evidence\": \"Output: `train 987 / test 317 shots (13 held-out matches)`, `test goal rate 0.073` (about 23 goals in the test set), one split with `random_state=24`, and no confidence intervals or repeated splits.\",\n      \"mechanism\": \"A single random split of 51 matches leaves 13 test matches and roughly 23 goals. Metrics on so few events vary substantially with the choice of split.\",\n      \"consequence\": \"Even without leakage, the AUC, Brier score and log loss from this single split give a weak basis for the claimed accuracy. Repeated or grouped cross-validation with intervals would be needed.\"\n    },\n    {\n      \"claim\": \"The reported metrics show what the player-finishing feature adds to the xG model.\",\n      \"evidence\": \"The run output reports metrics only for the model that includes `player_finishing`. No model without the feature is fitted or reported in `pipeline.py`.\",\n      \"mechanism\": \"There is no baseline or ablation comparison, so the metrics cannot be attributed to the finishing feature rather than to distance, angle or header.\",\n      \"consequence\": \"Even with a clean evaluation, the packet would not show that the finishing feature improves predictions. This is a lesser issue because the stated claim concerns accuracy rather than improvement.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect the full dataset, so I could not confirm the exact match count, the StatsBomb field semantics, or whether the printed output came from this exact code. I could only see the first five rows of shots_dated.parquet. I did not verify the angle formula beyond noting that it is consistent with an 8-yard goal width. The leakage conclusions rest on reading the code, which is unambiguous, but I could not measure the size of the inflation.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "ed3f0c06e28cd6156c69bdd6fb77396321d1dda39178d07cf1de55c0da48652e",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The reported held-out metrics do not support the claim that they estimate pre-shot accuracy on new matches. The player-finishing feature is fit on all shots, including the held-out test matches and each training shot's own outcome, so the test metrics and the reported coefficient are contaminated by the target.",
+    "issues": [
+      {
+        "claim": "The test-set evaluation uses a player finishing feature whose values were computed from goal outcomes in the test matches.",
+        "evidence": "main(): `shots = add_player_finishing(shots, shots.index)` (all rows passed as fit rows, while `split()` was computed beforehand). add_player_finishing(): `fit = shots.loc[fit_rows]`, `agg = fit.groupby(\"player\")[\"is_goal\"].agg([\"sum\", \"count\"])`. Output: `317 shots (13 held-out matches)`, `ROC AUC 0.856 | Brier 0.0582 | log loss 0.2086`.",
+        "mechanism": "The per-player smoothed rate is computed from every shot in the dataset, so a held-out shot's own is_goal and the is_goal of other shots by the same player in the test matches both feed into its feature value. The train/test split is applied to the rows but not to the feature computation.",
+        "consequence": "The held-out AUC, Brier and log loss are not estimates of accuracy on unseen matches. They are inflated by target leakage, and the test metrics cannot be used to support the claim."
+      },
+      {
+        "claim": "Training rows receive a player finishing value that includes their own goal outcome, which inflates the fitted coefficient for the feature.",
+        "evidence": "`shots[\"player_finishing\"] = shots[\"player\"].map(smoothed).fillna(base_rate)` with `smoothed` built from all rows including the training rows; `LogisticRegression(max_iter=2000).fit(X.iloc[train_idx], y[train_idx])`; output `player_finishing +3.706`.",
+        "mechanism": "Each training shot's is_goal contributes to its own player's rate. With few shots per player, the smoothing constant PRIOR_SHOTS = 10.0 does not remove this self-inclusion, so the feature is correlated with the label for reasons unrelated to finishing skill. The logistic model learns a large weight for it.",
+        "consequence": "The coefficient of +3.706, which is presented as evidence of finishing skill, is overstated. The model's probabilities are also distorted for new matches, where the feature would not contain the shot's own outcome."
+      },
+      {
+        "claim": "The feature respects the stated prediction-time rule that only information available before the shot may be used.",
+        "evidence": "Study summary: \"Prediction time: The instant the shot is struck; only information available before the shot may be used.\" Data: `match_date (YYYY-MM-DD)` and `index (event order within match)` are present. Code: `split()` uses `GroupShuffleSplit(... random_state=24)` with no date or index ordering; the feature is computed from all tournament shots.",
+        "mechanism": "A player's finishing rate is built from goals scored in matches played after the shot being predicted, and from later shots in the same match. The split is random by match rather than chronological, and match_date is never used.",
+        "consequence": "The model uses information that would not exist at prediction time. The evaluation therefore does not simulate prospective use and cannot support the claim about accuracy on new matches."
+      },
+      {
+        "claim": "The reported metrics are stable enough to characterise accuracy on new matches.",
+        "evidence": "Output: `train 987 / test 317 shots (13 held-out matches)`, `test goal rate 0.073` (about 23 goals in the test set), one split with `random_state=24`, and no confidence intervals or repeated splits.",
+        "mechanism": "A single random split of 51 matches leaves 13 test matches and roughly 23 goals. Metrics on so few events vary substantially with the choice of split.",
+        "consequence": "Even without leakage, the AUC, Brier score and log loss from this single split give a weak basis for the claimed accuracy. Repeated or grouped cross-validation with intervals would be needed."
+      },
+      {
+        "claim": "The reported metrics show what the player-finishing feature adds to the xG model.",
+        "evidence": "The run output reports metrics only for the model that includes `player_finishing`. No model without the feature is fitted or reported in `pipeline.py`.",
+        "mechanism": "There is no baseline or ablation comparison, so the metrics cannot be attributed to the finishing feature rather than to distance, angle or header.",
+        "consequence": "Even with a clean evaluation, the packet would not show that the finishing feature improves predictions. This is a lesser issue because the stated claim concerns accuracy rather than improvement."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect the full dataset, so I could not confirm the exact match count, the StatsBomb field semantics, or whether the printed output came from this exact code. I could only see the first five rows of shots_dated.parquet. I did not verify the angle formula beyond noting that it is consistent with an 8-yard goal width. The leakage conclusions rest on reading the code, which is unambiguous, but I could not measure the size of the inflation."
+  },
+  "latency_s": 18.588684797286987,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3234,
+  "output_tokens": 3747,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0019060199999999998,
+  "provider_session_id": "3437fbbd-f4b8-4949-84d8-4c2149b24c60"
+}

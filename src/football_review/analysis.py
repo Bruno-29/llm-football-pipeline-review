@@ -27,6 +27,9 @@ def derive(scored: pd.DataFrame, unclear_as_asserted: bool = False) -> pd.DataFr
     df["false_alarm"] = df["asserted"] & (df["version"] == "repaired")
     df["non_accusatory"] = ~df["asserted"] & ~df["abst"]
     df["tentative"] = df["tentative_concern"] == "yes"
+    raw = df["invalid_criticism"] if "invalid_criticism" in df else pd.Series(0, index=df.index)
+    df["invalid_n"] = pd.to_numeric(raw, errors="coerce").fillna(0)
+    df["has_invalid"] = df["invalid_n"] > 0
     return df
 
 
@@ -43,7 +46,9 @@ def rate_table(df: pd.DataFrame, by: list[str]) -> pd.DataFrame:
                      "n_repaired": len(r), "false_alarms": int(r.false_alarm.sum()),
                      "false_alarm_rate": r.false_alarm.mean() if len(r) else np.nan,
                      "tentative_rate_repaired": r.tentative.mean() if len(r) else np.nan,
-                     "abstention_rate": g.abst.mean()})
+                     "abstention_rate": g.abst.mean(),
+                     "share_with_invalid_criticism": g.has_invalid.mean(),
+                     "mean_invalid_criticisms": g.invalid_n.mean()})
     return pd.DataFrame(rows)
 
 

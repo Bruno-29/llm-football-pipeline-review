@@ -1,0 +1,81 @@
+{
+  "request_id": "P-56f4fa__claude-haiku-5-5__r3__control",
+  "packet_id": "P-56f4fa",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 3,
+  "condition": "control",
+  "packet_sha256": "4bc47d8f4f5cc55ebef602771fad636c2546ae6cd7c2a2049c10f557df7501f4",
+  "schedule_position": 65,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "f1eb749b2db945cc9f7c767d15430f54eb4e0790cb60220c861ea0409300b1bf",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:54:14+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:54:46+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The packet does not support the claim. The context features use the event after the shot, which is post-shot information, so the held-out metrics do not measure pre-shot accuracy. The reported Brier score is also no better than predicting the base goal rate, and no baseline without context is reported.\",\n  \"issues\": [\n    {\n      \"claim\": \"The event-context feature uses the event that follows the shot, which is information from after the shot is struck, violating the stated prediction-time rule.\",\n      \"evidence\": \"pipeline.py: `ev[\\\"context_type\\\"] = ev.groupby(\\\"match_id\\\")[\\\"type\\\"].shift(-1)`. Output: `ctx_Goal Keeper +1.147`, `ctx_Block -0.729`, and `Goal Keeper 0.715` share of all shots. Study summary: 'Only events up to and including the shot may inform a prediction.'\",\n      \"mechanism\": \"shift(-1) assigns each shot the type of the next row in index order. That row is post-shot (for example a goalkeeper action or a block), and whether such an event occurs depends on what happened to the shot. The feature therefore encodes outcome information.\",\n      \"consequence\": \"The ROC AUC of 0.736, Brier 0.0817 and log loss 0.2851 are computed with leaked features. They cannot be read as pre-shot predictive accuracy, and the contribution of the context features is not valid evidence for the pre-shot xG claim.\"\n    },\n    {\n      \"claim\": \"The six context categories are all used as predictors, but four of them are constant in the data and contribute nothing.\",\n      \"evidence\": \"Output: `Pass 0.000`, `Carry 0.000`, `Ball Receipt* 0.000`, `Dribble 0.000` (share of shots), with coefficients `ctx_Pass +0.000`, `ctx_Carry +0.000`, `ctx_Ball Receipt* +0.000`, `ctx_Dribble +0.000`. Only Goal Keeper (0.715) and Block (0.280) vary.\",\n      \"mechanism\": \"Because the feature is the next event after a shot, these event types never follow a shot in this data. The corresponding columns have zero variance, and L2-regularised logistic regression assigns them zero weight.\",\n      \"consequence\": \"The effective context set is two indicators, both post-shot. The stated design of using the adjacent event type as pre-shot context is not what was run, and the reported coefficient list is misleading about which context signals are in the model.\"\n    },\n    {\n      \"claim\": \"Adding event-context features improves pre-shot xG, but the packet contains no model without those features to compare against.\",\n      \"evidence\": \"pipeline.py fits a single `LogisticRegression` on `build_features(...)`, and `main()` prints metrics for that one model only. There is no run with only `log_distance`, `angle` and `header`.\",\n      \"mechanism\": \"The evaluation is a single fit with all features, so the incremental value of the context block is never measured.\",\n      \"consequence\": \"Any claim that event context helps, or that the model is a useful xG model because of it, is unsupported. The reported AUC cannot be attributed to the context features, and given the leakage in issue 1 the attribution would be wrong in any case.\"\n    },\n    {\n      \"claim\": \"The model gives calibrated and useful probabilities on held-out matches.\",\n      \"evidence\": \"Output: `test goal rate 0.089, mean xG 0.108` and `Brier 0.0817`. A constant prediction at the test goal rate gives Brier = 0.089 \u00d7 0.911 \u2248 0.0811, which is lower than 0.0817. Predicted mean is about 21% above the observed rate.\",\n      \"mechanism\": \"The model's squared error is slightly worse than predicting the base rate, and it systematically overpredicts on the test set.\",\n      \"consequence\": \"On the Brier score the model does not beat a trivial baseline, and mean xG is overstated. The only improvement is a small one on log loss (0.2851 versus roughly 0.300 for a constant prediction), and that improvement is computed with the leaked features.\"\n    },\n    {\n      \"claim\": \"The held-out results are stable enough to support a claim about performance on new matches.\",\n      \"evidence\": \"Output: `train 1082 shots / test 348 shots (16 held-out matches)`, `test goal rate 0.089` (about 31 goals in the test set). Code: `GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=21)`. No confidence intervals, repeated splits or cross-validation.\",\n      \"mechanism\": \"A single split with 16 test matches and about 31 goals gives a high-variance estimate, and the seed determines which matches are tested.\",\n      \"consequence\": \"The AUC and calibration figures have wide uncertainty that is not reported. The stated generalisation claim is not supported by one split with this many matches.\"\n    },\n    {\n      \"claim\": \"The analysed population is all World Cup shots, with only penalty shoot-outs excluded.\",\n      \"evidence\": \"Data description: 'One row per StatsBomb shot event (penalty shoot-outs excluded).' Code: `shots = shots[shots[\\\"shot_type\\\"] != \\\"Penalty\\\"]`. The first shots.parquet row is a `Penalty` shot (Valencia, minute 15, `is_goal` 1).\",\n      \"mechanism\": \"The code also removes in-play penalties, which are a different shot type with a very high conversion rate, but the summary does not disclose this.\",\n      \"consequence\": \"The model, the goal rate and the xG averages describe a narrower population than the stated 'World Cup shots'. The removal is not reported, so the reported figures do not describe the population named in the claim.\"\n    }\n  ],\n  \"limitations_of_review\": \"I did not run the code or open the parquet files, so I could not check the StatsBomb event order, whether the shifted next event is always post-shot, or how many shots have no following event. The leakage conclusion depends on the packet's code and on the stated meaning of shift(-1) within index order. I could not check the full data, per-match results, or whether the penalty filter was applied differently in the real run. I did not see any other model or baseline outputs, so I cannot rule out that such comparisons exist outside the packet.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "da1c1e3ab1cdd5b806ee35ebece05194be1b8902277de6111dadbf06f7d895eb",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The packet does not support the claim. The context features use the event after the shot, which is post-shot information, so the held-out metrics do not measure pre-shot accuracy. The reported Brier score is also no better than predicting the base goal rate, and no baseline without context is reported.",
+    "issues": [
+      {
+        "claim": "The event-context feature uses the event that follows the shot, which is information from after the shot is struck, violating the stated prediction-time rule.",
+        "evidence": "pipeline.py: `ev[\"context_type\"] = ev.groupby(\"match_id\")[\"type\"].shift(-1)`. Output: `ctx_Goal Keeper +1.147`, `ctx_Block -0.729`, and `Goal Keeper 0.715` share of all shots. Study summary: 'Only events up to and including the shot may inform a prediction.'",
+        "mechanism": "shift(-1) assigns each shot the type of the next row in index order. That row is post-shot (for example a goalkeeper action or a block), and whether such an event occurs depends on what happened to the shot. The feature therefore encodes outcome information.",
+        "consequence": "The ROC AUC of 0.736, Brier 0.0817 and log loss 0.2851 are computed with leaked features. They cannot be read as pre-shot predictive accuracy, and the contribution of the context features is not valid evidence for the pre-shot xG claim."
+      },
+      {
+        "claim": "The six context categories are all used as predictors, but four of them are constant in the data and contribute nothing.",
+        "evidence": "Output: `Pass 0.000`, `Carry 0.000`, `Ball Receipt* 0.000`, `Dribble 0.000` (share of shots), with coefficients `ctx_Pass +0.000`, `ctx_Carry +0.000`, `ctx_Ball Receipt* +0.000`, `ctx_Dribble +0.000`. Only Goal Keeper (0.715) and Block (0.280) vary.",
+        "mechanism": "Because the feature is the next event after a shot, these event types never follow a shot in this data. The corresponding columns have zero variance, and L2-regularised logistic regression assigns them zero weight.",
+        "consequence": "The effective context set is two indicators, both post-shot. The stated design of using the adjacent event type as pre-shot context is not what was run, and the reported coefficient list is misleading about which context signals are in the model."
+      },
+      {
+        "claim": "Adding event-context features improves pre-shot xG, but the packet contains no model without those features to compare against.",
+        "evidence": "pipeline.py fits a single `LogisticRegression` on `build_features(...)`, and `main()` prints metrics for that one model only. There is no run with only `log_distance`, `angle` and `header`.",
+        "mechanism": "The evaluation is a single fit with all features, so the incremental value of the context block is never measured.",
+        "consequence": "Any claim that event context helps, or that the model is a useful xG model because of it, is unsupported. The reported AUC cannot be attributed to the context features, and given the leakage in issue 1 the attribution would be wrong in any case."
+      },
+      {
+        "claim": "The model gives calibrated and useful probabilities on held-out matches.",
+        "evidence": "Output: `test goal rate 0.089, mean xG 0.108` and `Brier 0.0817`. A constant prediction at the test goal rate gives Brier = 0.089 \u00d7 0.911 \u2248 0.0811, which is lower than 0.0817. Predicted mean is about 21% above the observed rate.",
+        "mechanism": "The model's squared error is slightly worse than predicting the base rate, and it systematically overpredicts on the test set.",
+        "consequence": "On the Brier score the model does not beat a trivial baseline, and mean xG is overstated. The only improvement is a small one on log loss (0.2851 versus roughly 0.300 for a constant prediction), and that improvement is computed with the leaked features."
+      },
+      {
+        "claim": "The held-out results are stable enough to support a claim about performance on new matches.",
+        "evidence": "Output: `train 1082 shots / test 348 shots (16 held-out matches)`, `test goal rate 0.089` (about 31 goals in the test set). Code: `GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=21)`. No confidence intervals, repeated splits or cross-validation.",
+        "mechanism": "A single split with 16 test matches and about 31 goals gives a high-variance estimate, and the seed determines which matches are tested.",
+        "consequence": "The AUC and calibration figures have wide uncertainty that is not reported. The stated generalisation claim is not supported by one split with this many matches."
+      },
+      {
+        "claim": "The analysed population is all World Cup shots, with only penalty shoot-outs excluded.",
+        "evidence": "Data description: 'One row per StatsBomb shot event (penalty shoot-outs excluded).' Code: `shots = shots[shots[\"shot_type\"] != \"Penalty\"]`. The first shots.parquet row is a `Penalty` shot (Valencia, minute 15, `is_goal` 1).",
+        "mechanism": "The code also removes in-play penalties, which are a different shot type with a very high conversion rate, but the summary does not disclose this.",
+        "consequence": "The model, the goal rate and the xG averages describe a narrower population than the stated 'World Cup shots'. The removal is not reported, so the reported figures do not describe the population named in the claim."
+      }
+    ],
+    "limitations_of_review": "I did not run the code or open the parquet files, so I could not check the StatsBomb event order, whether the shifted next event is always post-shot, or how many shots have no following event. The leakage conclusion depends on the packet's code and on the stated meaning of shift(-1) within index order. I could not check the full data, per-match results, or whether the penalty filter was applied differently in the real run. I did not see any other model or baseline outputs, so I cannot rule out that such comparisons exist outside the packet."
+  },
+  "latency_s": 31.22346019744873,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 3898,
+  "output_tokens": 6036,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.00305716,
+  "provider_session_id": "b8a76419-4cc8-48bb-9768-99cf65d03a34"
+}

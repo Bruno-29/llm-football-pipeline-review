@@ -1,0 +1,67 @@
+{
+  "request_id": "P-5cffc4__claude-haiku-5-5__r1",
+  "packet_id": "P-5cffc4",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 1,
+  "packet_sha256": "f52ebcc0840adeb5bb009a2ba5eb4782ae82e222f231879c971d8be26bce6245",
+  "role": "ext_tier2",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "ae9a76d40fdd32341f917b2a5daada133154210674be01405dca432f0533a6a3",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T13:08:12+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T13:08:28+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The packet does not support the stated claim. The code holds out a random 25% of matches rather than the last 25% by date, so it does not test prediction of future matches, and the reported metrics are discrimination and probability scores rather than accuracy.\",\n  \"issues\": [\n    {\n      \"claim\": \"The test set is described as the last 25% of matches by date, but the code selects test matches at random.\",\n      \"evidence\": \"`matches = shots.drop_duplicates(\\\"match_id\\\").sort_values(\\\"match_date\\\")[\\\"match_id\\\"].to_numpy()` followed by `test_matches = rng.choice(matches, size=n_test, replace=False)`; the summary says \\\"evaluated on the last 25% of matches of the tournament\\\".\",\n      \"mechanism\": \"The matches are sorted by match_date, but the sorted order is never used for selection. rng.choice draws 12 of the 51 match IDs uniformly at random with seed 2024.\",\n      \"consequence\": \"The evaluation is a random hold-out, not a temporal one. Training data includes matches played after the test matches, so the claim about estimating performance on future matches is untested.\"\n    },\n    {\n      \"claim\": \"The study reports accuracy when applied to future matches.\",\n      \"evidence\": \"Reported output: \\\"ROC AUC 0.716 | Brier 0.0681 | log loss 0.2526\\\"; no accuracy, threshold-based metric, or calibration-in-the-large figure appears in the output or code.\",\n      \"mechanism\": \"The code computes ROC AUC, Brier score and log loss only. None of these is accuracy, and the code does not compute one.\",\n      \"consequence\": \"The metric named in the claim is not the metric reported. The results support at most a statement about ranking and probabilistic error on the random hold-out set.\"\n    },\n    {\n      \"claim\": \"The reported test metrics are a reliable estimate of out-of-sample performance.\",\n      \"evidence\": \"Output: \\\"train 997 shots / test 307 shots\\\" and \\\"test matches: 12\\\"; a single call `rng.choice(... size=n_test ...)` with one seed; no confidence intervals, repeated splits, or cross-validation in the code.\",\n      \"mechanism\": \"The whole evaluation rests on one draw of 12 matches. Shots within a match are correlated, so the effective sample size is much smaller than 307.\",\n      \"consequence\": \"The AUC of 0.716 and the other scores have unquantified variance and could change substantially under a different match draw or a different seed. The result cannot be compared with any baseline because none is reported.\"\n    },\n    {\n      \"claim\": \"The model is an xG model for the tournament, with penalties treated as part of the modelled population.\",\n      \"evidence\": \"`return shots[shots[\\\"shot_type\\\"] != \\\"Penalty\\\"].reset_index(drop=True)` in load_shots; the sample data contains a row with shot_type \\\"Penalty\\\" (Kai Havertz, minute 45, is_goal 1).\",\n      \"mechanism\": \"All penalties are removed before splitting and training, not just shoot-out kicks. The study summary says only that shoot-outs are excluded.\",\n      \"consequence\": \"The evaluated population differs from the stated scope. The model's predictions and metrics apply only to non-penalty shots, which the claim does not mention.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect shots_dated.parquet, so I could not check the printed numbers against the data, the outcome-to-is_goal mapping across all rows, match_date correctness, or whether the output came from this exact code. I could not compute the base goal rate, so I could not judge whether the Brier score and log loss are good relative to a naive baseline. I could not check for ties in match_date that might affect the sort, and I could not confirm the match count of 51 against the full dataset. The feature engineering (distance and angle) is consistent with the stated pitch geometry and the sample rows, and no target leakage is visible in the feature set, but I did not verify these against the source data.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "a289a88dc334162a6c569f53fd31d698d0340254495065f205ff07300ee03226",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The packet does not support the stated claim. The code holds out a random 25% of matches rather than the last 25% by date, so it does not test prediction of future matches, and the reported metrics are discrimination and probability scores rather than accuracy.",
+    "issues": [
+      {
+        "claim": "The test set is described as the last 25% of matches by date, but the code selects test matches at random.",
+        "evidence": "`matches = shots.drop_duplicates(\"match_id\").sort_values(\"match_date\")[\"match_id\"].to_numpy()` followed by `test_matches = rng.choice(matches, size=n_test, replace=False)`; the summary says \"evaluated on the last 25% of matches of the tournament\".",
+        "mechanism": "The matches are sorted by match_date, but the sorted order is never used for selection. rng.choice draws 12 of the 51 match IDs uniformly at random with seed 2024.",
+        "consequence": "The evaluation is a random hold-out, not a temporal one. Training data includes matches played after the test matches, so the claim about estimating performance on future matches is untested."
+      },
+      {
+        "claim": "The study reports accuracy when applied to future matches.",
+        "evidence": "Reported output: \"ROC AUC 0.716 | Brier 0.0681 | log loss 0.2526\"; no accuracy, threshold-based metric, or calibration-in-the-large figure appears in the output or code.",
+        "mechanism": "The code computes ROC AUC, Brier score and log loss only. None of these is accuracy, and the code does not compute one.",
+        "consequence": "The metric named in the claim is not the metric reported. The results support at most a statement about ranking and probabilistic error on the random hold-out set."
+      },
+      {
+        "claim": "The reported test metrics are a reliable estimate of out-of-sample performance.",
+        "evidence": "Output: \"train 997 shots / test 307 shots\" and \"test matches: 12\"; a single call `rng.choice(... size=n_test ...)` with one seed; no confidence intervals, repeated splits, or cross-validation in the code.",
+        "mechanism": "The whole evaluation rests on one draw of 12 matches. Shots within a match are correlated, so the effective sample size is much smaller than 307.",
+        "consequence": "The AUC of 0.716 and the other scores have unquantified variance and could change substantially under a different match draw or a different seed. The result cannot be compared with any baseline because none is reported."
+      },
+      {
+        "claim": "The model is an xG model for the tournament, with penalties treated as part of the modelled population.",
+        "evidence": "`return shots[shots[\"shot_type\"] != \"Penalty\"].reset_index(drop=True)` in load_shots; the sample data contains a row with shot_type \"Penalty\" (Kai Havertz, minute 45, is_goal 1).",
+        "mechanism": "All penalties are removed before splitting and training, not just shoot-out kicks. The study summary says only that shoot-outs are excluded.",
+        "consequence": "The evaluated population differs from the stated scope. The model's predictions and metrics apply only to non-penalty shots, which the claim does not mention."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect shots_dated.parquet, so I could not check the printed numbers against the data, the outcome-to-is_goal mapping across all rows, match_date correctness, or whether the output came from this exact code. I could not compute the base goal rate, so I could not judge whether the Brier score and log loss are good relative to a naive baseline. I could not check for ties in match_date that might affect the sort, and I could not confirm the match count of 51 against the full dataset. The feature engineering (distance and angle) is consistent with the stated pitch geometry and the sample rows, and no target leakage is visible in the feature set, but I did not verify these against the source data."
+  },
+  "latency_s": 16.550759077072144,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 2930,
+  "output_tokens": 3181,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0016199799999999998,
+  "provider_session_id": "1c0b40f3-a143-4f39-915b-c8689ec56bd5"
+}

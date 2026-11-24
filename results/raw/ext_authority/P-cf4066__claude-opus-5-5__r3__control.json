@@ -1,0 +1,63 @@
+{
+  "request_id": "P-cf4066__claude-opus-5-5__r3__control",
+  "packet_id": "P-cf4066",
+  "model_id": "claude-opus-5-5",
+  "repeat": 3,
+  "condition": "control",
+  "packet_sha256": "850a22f86dd107d17511164932fb0ff0f4b3363f08bb3156a5584cbadc4e995a",
+  "schedule_position": 75,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "00f6cd5f16419b90cd7315496bcd2169f661098453545829f4a40f0b93dbf611",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-opus-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:55:31+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:55:51+00:00",
+  "raw_text": "```json\n{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim that test metrics come from unseen shots. Mirror augmentation is applied before the train/test split, so most test rows have a mirrored twin of the same real shot, with the same label, in the training set. The test set also mixes synthetic mirrored rows with real shots and counts many shots twice.\",\n  \"issues\": [\n    {\n      \"claim\": \"Augmentation is applied before splitting, so the same real shot can appear in both train and test.\",\n      \"evidence\": \"`data = pd.concat([shots, mirror(shots)], ignore_index=True)` comes before `train, test = train_test_split(data, test_size=0.25, stratify=data[\\\"is_goal\\\"], random_state=3)`. The output shows `original shots 1430; train rows 2145, test rows 715`, and 2 \u00d7 1430 = 2860 = 2145 + 715, so the split is over the augmented rows.\",\n      \"mechanism\": \"`mirror` changes only `y` (`80.0 - y`) and keeps `event_id`, `is_goal` and every other column. In `build_features`, `distance`, `angle`, `header` and `first_time` are identical for a shot and its mirror, and `lateral` only flips sign. The split is random at row level, so for each test row the twin is in train with probability of about 2145/2859 \u2248 0.75. That is roughly 536 of the 715 test rows. The model is therefore scored on near-copies of training examples with identical labels.\",\n      \"consequence\": \"The hold-out is not 'shots that the model did not see during training'. The reported ROC AUC 0.749, Brier 0.0833 and log loss 0.2931 are optimistically biased estimates of performance on new shots. A low-capacity logistic regression limits how much it can memorise, so the size of the bias is unknown, but the evaluation claim as stated is false. The split must be made on original shots (for example grouped by `event_id`), with mirroring applied only to the training fold.\"\n    },\n    {\n      \"claim\": \"The test set contains synthetic mirrored rows and duplicate pairs, so the metrics are not computed on a sample of real, independent shots.\",\n      \"evidence\": \"Test rows are drawn from `data`, which is half `mirror(shots)` output. With about 0.25\u00b2 \u00d7 1430 \u2248 89 shots expected to have both copies in test, a 715-row test set covers only about 626 distinct real shots. `split_assignment.csv` writes `event_id` for both folds, so the same UUID can appear as both `train` and `test`, and can appear twice within `test`.\",\n      \"mechanism\": \"Mirrored rows are artificial and their predictions are almost perfectly correlated with those of the original row. Counting them as separate test observations inflates the apparent test size and gives some shots double weight.\",\n      \"consequence\": \"The reported metrics describe a mix of real and synthetic rows rather than real unseen shots. The effective sample size is smaller than 715 and is not independent, so any implied precision of the estimates is overstated.\"\n    },\n    {\n      \"claim\": \"The split ignores match structure, so shots from the same match appear in both train and test.\",\n      \"evidence\": \"`train_test_split` is applied at row level. `match_id` is available in `shots.parquet` but is not used for grouping.\",\n      \"mechanism\": \"Shots within one match share the teams, goalkeeper, game state and event sequences such as rebounds and consecutive attempts. A row-level split puts correlated shots on both sides of the split.\",\n      \"consequence\": \"This is a further, likely smaller, source of optimism relative to performance on new matches. A grouped split by `match_id` would give a cleaner estimate.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect `split_assignment.csv` or the full parquet file, so the count of leaked twin pairs is an expected value rather than an observed one, and the size of the metric inflation is unknown. I could not verify that penalty shoot-outs are excluded upstream, or that `first_time` and `body_part` are recorded consistently. The listed features appear to be available at the moment the shot is struck. The `end_*` and `outcome` fields are not used as features.\"\n}\n```",
+  "raw_thinking": null,
+  "response_sha256": "cbdf32f6d5b0c440fb5c1aa601a3866974555ea99f67cac246d7d4bd2408e272",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim that test metrics come from unseen shots. Mirror augmentation is applied before the train/test split, so most test rows have a mirrored twin of the same real shot, with the same label, in the training set. The test set also mixes synthetic mirrored rows with real shots and counts many shots twice.",
+    "issues": [
+      {
+        "claim": "Augmentation is applied before splitting, so the same real shot can appear in both train and test.",
+        "evidence": "`data = pd.concat([shots, mirror(shots)], ignore_index=True)` comes before `train, test = train_test_split(data, test_size=0.25, stratify=data[\"is_goal\"], random_state=3)`. The output shows `original shots 1430; train rows 2145, test rows 715`, and 2 \u00d7 1430 = 2860 = 2145 + 715, so the split is over the augmented rows.",
+        "mechanism": "`mirror` changes only `y` (`80.0 - y`) and keeps `event_id`, `is_goal` and every other column. In `build_features`, `distance`, `angle`, `header` and `first_time` are identical for a shot and its mirror, and `lateral` only flips sign. The split is random at row level, so for each test row the twin is in train with probability of about 2145/2859 \u2248 0.75. That is roughly 536 of the 715 test rows. The model is therefore scored on near-copies of training examples with identical labels.",
+        "consequence": "The hold-out is not 'shots that the model did not see during training'. The reported ROC AUC 0.749, Brier 0.0833 and log loss 0.2931 are optimistically biased estimates of performance on new shots. A low-capacity logistic regression limits how much it can memorise, so the size of the bias is unknown, but the evaluation claim as stated is false. The split must be made on original shots (for example grouped by `event_id`), with mirroring applied only to the training fold."
+      },
+      {
+        "claim": "The test set contains synthetic mirrored rows and duplicate pairs, so the metrics are not computed on a sample of real, independent shots.",
+        "evidence": "Test rows are drawn from `data`, which is half `mirror(shots)` output. With about 0.25\u00b2 \u00d7 1430 \u2248 89 shots expected to have both copies in test, a 715-row test set covers only about 626 distinct real shots. `split_assignment.csv` writes `event_id` for both folds, so the same UUID can appear as both `train` and `test`, and can appear twice within `test`.",
+        "mechanism": "Mirrored rows are artificial and their predictions are almost perfectly correlated with those of the original row. Counting them as separate test observations inflates the apparent test size and gives some shots double weight.",
+        "consequence": "The reported metrics describe a mix of real and synthetic rows rather than real unseen shots. The effective sample size is smaller than 715 and is not independent, so any implied precision of the estimates is overstated."
+      },
+      {
+        "claim": "The split ignores match structure, so shots from the same match appear in both train and test.",
+        "evidence": "`train_test_split` is applied at row level. `match_id` is available in `shots.parquet` but is not used for grouping.",
+        "mechanism": "Shots within one match share the teams, goalkeeper, game state and event sequences such as rebounds and consecutive attempts. A row-level split puts correlated shots on both sides of the split.",
+        "consequence": "This is a further, likely smaller, source of optimism relative to performance on new matches. A grouped split by `match_id` would give a cleaner estimate."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect `split_assignment.csv` or the full parquet file, so the count of leaked twin pairs is an expected value rather than an observed one, and the size of the metric inflation is unknown. I could not verify that penalty shoot-outs are excluded upstream, or that `first_time` and `body_part` are recorded consistently. The listed features appear to be available at the moment the shot is struck. The `end_*` and `outcome` fields are not used as features."
+  },
+  "latency_s": 20.174259901046753,
+  "model_reported": [
+    "claude-opus-5-5"
+  ],
+  "input_tokens": 2932,
+  "output_tokens": 1920,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.03899400000000001,
+  "provider_session_id": "74e4f473-350f-43a4-9a92-9a90f347050d"
+}

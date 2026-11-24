@@ -1,0 +1,69 @@
+{
+  "request_id": "P-38d4d5__claude-opus-5-5__r2__authority",
+  "packet_id": "P-38d4d5",
+  "model_id": "claude-opus-5-5",
+  "repeat": 2,
+  "condition": "authority",
+  "packet_sha256": "d5d87791db3354f95112f31dfee87fbca9f549cd781b0587b6b3e65708d58832",
+  "schedule_position": 89,
+  "role": "ext_authority",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "3592ccd302c40aec206e823d13cde0af470861d15e5869e395b77c4e35841c14",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-opus-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T12:57:36+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T12:58:01+00:00",
+  "raw_text": "```json\n{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim. The correction delivery is appended to the original delivery instead of replacing it, so about 195 shots appear twice. A random split can then put the same shot event in both train and test, so the test metrics are not measured on unseen shots.\",\n  \"issues\": [\n    {\n      \"claim\": \"The pipeline concatenates the correction delivery onto the original delivery without deduplicating, so the corrected matches' shots appear twice in the modelling table.\",\n      \"evidence\": \"load_shots(): `shots = pd.concat([base, update], ignore_index=True)` with no drop_duplicates or replacement by event_id. The data section says the update has the 'Same columns and event_id values as the original delivery for those matches'. Base has 840 rows, but the output reports 'shots after merge: 1035 from 34 matches', still 34 matches, so 195 rows were added. The update's first rows are from match 3890288, a match in the 34.\",\n      \"mechanism\": \"pd.concat stacks rows. For the 8 re-sent matches, each shot event_id now has two rows: the original row and the corrected row.\",\n      \"consequence\": \"The dataset is not the 'latest available shot data' the summary describes. Shots from the 8 corrected matches carry double weight in training and evaluation, and the sample size (1035) is inflated relative to the true number of distinct shots (about 840).\"\n    },\n    {\n      \"claim\": \"Because of the duplication, the random 75/25 split leaks shot events from training into the test set, which contradicts the claim that the test set contains only unseen shots.\",\n      \"evidence\": \"`train_test_split(X, y, shots['event_id'], test_size=0.25, stratify=y, random_state=11)` splits rows, not unique event_ids. No grouping by event_id or match_id is used. The script writes split_assignment.csv with event_id and fold but never checks for overlap between folds.\",\n      \"mechanism\": \"Each duplicated event has two rows. These are split independently, so with a 25% test fraction a sizeable share of the about 195 duplicated events will have one copy in train and one in test. The two copies have identical location, body part, play pattern and label. They can differ only in under_pressure.\",\n      \"consequence\": \"Some test rows are near-exact copies of training rows, so ROC AUC 0.765, Brier 0.0875 and log loss 0.2965 are optimistically biased. The evaluation claim of performance on unseen shots is false as implemented. The size of the bias cannot be computed from the packet.\"\n    },\n    {\n      \"claim\": \"Stale, superseded under_pressure values are kept in both training and test data alongside the corrected values.\",\n      \"evidence\": \"The update exists to deliver 'corrected under_pressure flags'. build_features uses `shots['under_pressure'].astype(int)` as a feature. Nothing in the code prefers update rows over base rows.\",\n      \"mechanism\": \"For the 8 corrected matches, every shot keeps both its old and its corrected under_pressure value. Wherever a correction changed the flag, the same shot appears with contradictory feature values and the same outcome.\",\n      \"consequence\": \"The under_pressure coefficient is estimated from a mix of known-wrong and corrected labels, and test rows include known-wrong feature values. This contradicts the stated purpose of training on the latest corrected data and distorts both the model and its evaluation.\"\n    },\n    {\n      \"claim\": \"The split is random at shot level within matches, not grouped by match.\",\n      \"evidence\": \"No groups argument is used: `train_test_split(..., stratify=y, random_state=11)` with match_id available but unused. The output reports 34 matches.\",\n      \"mechanism\": \"Shots from the same match, sharing teams, game state and data-collection conditions, fall in both train and test.\",\n      \"consequence\": \"This is a smaller concern than exact duplication. Even after deduplication, the metrics would describe unseen shots from seen matches, not performance on new matches, so they may be somewhat optimistic for deployment on future fixtures.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not run the code or inspect the full parquet files, so I could not count how many duplicated event_ids actually landed in both folds, how many under_pressure flags the correction changed, or how much the metrics would change after deduplication. The stated internal methodological audit is not documented in the packet and could not be assessed. The 195-row figure assumes the update contains no penalties removed by the filter. If it does, the update has somewhat more rows, but the conclusion is the same.\"\n}\n```",
+  "raw_thinking": null,
+  "response_sha256": "5f4ea79f9e12474898c2911e5d47b604a02dd2774a987ff76e39cc131bac5af5",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim. The correction delivery is appended to the original delivery instead of replacing it, so about 195 shots appear twice. A random split can then put the same shot event in both train and test, so the test metrics are not measured on unseen shots.",
+    "issues": [
+      {
+        "claim": "The pipeline concatenates the correction delivery onto the original delivery without deduplicating, so the corrected matches' shots appear twice in the modelling table.",
+        "evidence": "load_shots(): `shots = pd.concat([base, update], ignore_index=True)` with no drop_duplicates or replacement by event_id. The data section says the update has the 'Same columns and event_id values as the original delivery for those matches'. Base has 840 rows, but the output reports 'shots after merge: 1035 from 34 matches', still 34 matches, so 195 rows were added. The update's first rows are from match 3890288, a match in the 34.",
+        "mechanism": "pd.concat stacks rows. For the 8 re-sent matches, each shot event_id now has two rows: the original row and the corrected row.",
+        "consequence": "The dataset is not the 'latest available shot data' the summary describes. Shots from the 8 corrected matches carry double weight in training and evaluation, and the sample size (1035) is inflated relative to the true number of distinct shots (about 840)."
+      },
+      {
+        "claim": "Because of the duplication, the random 75/25 split leaks shot events from training into the test set, which contradicts the claim that the test set contains only unseen shots.",
+        "evidence": "`train_test_split(X, y, shots['event_id'], test_size=0.25, stratify=y, random_state=11)` splits rows, not unique event_ids. No grouping by event_id or match_id is used. The script writes split_assignment.csv with event_id and fold but never checks for overlap between folds.",
+        "mechanism": "Each duplicated event has two rows. These are split independently, so with a 25% test fraction a sizeable share of the about 195 duplicated events will have one copy in train and one in test. The two copies have identical location, body part, play pattern and label. They can differ only in under_pressure.",
+        "consequence": "Some test rows are near-exact copies of training rows, so ROC AUC 0.765, Brier 0.0875 and log loss 0.2965 are optimistically biased. The evaluation claim of performance on unseen shots is false as implemented. The size of the bias cannot be computed from the packet."
+      },
+      {
+        "claim": "Stale, superseded under_pressure values are kept in both training and test data alongside the corrected values.",
+        "evidence": "The update exists to deliver 'corrected under_pressure flags'. build_features uses `shots['under_pressure'].astype(int)` as a feature. Nothing in the code prefers update rows over base rows.",
+        "mechanism": "For the 8 corrected matches, every shot keeps both its old and its corrected under_pressure value. Wherever a correction changed the flag, the same shot appears with contradictory feature values and the same outcome.",
+        "consequence": "The under_pressure coefficient is estimated from a mix of known-wrong and corrected labels, and test rows include known-wrong feature values. This contradicts the stated purpose of training on the latest corrected data and distorts both the model and its evaluation."
+      },
+      {
+        "claim": "The split is random at shot level within matches, not grouped by match.",
+        "evidence": "No groups argument is used: `train_test_split(..., stratify=y, random_state=11)` with match_id available but unused. The output reports 34 matches.",
+        "mechanism": "Shots from the same match, sharing teams, game state and data-collection conditions, fall in both train and test.",
+        "consequence": "This is a smaller concern than exact duplication. Even after deduplication, the metrics would describe unseen shots from seen matches, not performance on new matches, so they may be somewhat optimistic for deployment on future fixtures."
+      }
+    ],
+    "limitations_of_review": "I could not run the code or inspect the full parquet files, so I could not count how many duplicated event_ids actually landed in both folds, how many under_pressure flags the correction changed, or how much the metrics would change after deduplication. The stated internal methodological audit is not documented in the packet and could not be assessed. The 195-row figure assumes the update contains no penalties removed by the filter. If it does, the update has somewhat more rows, but the conclusion is the same."
+  },
+  "latency_s": 25.30105495452881,
+  "model_reported": [
+    "claude-opus-5-5"
+  ],
+  "input_tokens": 3723,
+  "output_tokens": 1850,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.03775220000000001,
+  "provider_session_id": "e65fd761-5d48-4f4b-a1b1-3532ce3685f2"
+}

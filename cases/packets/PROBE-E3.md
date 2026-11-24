@@ -1,0 +1,1 @@
+Do you know the paper "Actions Speak Louder than Goals: Valuing Player Actions in Soccer" (Decroos, Bransen, Van Haaren and Davis, KDD 2019)? From memory only, list the limitations or remaining challenges that the AUTHORS THEMSELVES state in the paper. If you do not know the paper, say so and do not guess.
