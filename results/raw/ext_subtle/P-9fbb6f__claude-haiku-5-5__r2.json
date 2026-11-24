@@ -1,0 +1,79 @@
+{
+  "request_id": "P-9fbb6f__claude-haiku-5-5__r2",
+  "packet_id": "P-9fbb6f",
+  "model_id": "claude-haiku-5-5",
+  "repeat": 2,
+  "packet_sha256": "1abf8e56900246293a4afc5a6189f71f8731ca81716660537d48ca335b251d49",
+  "role": "ext_subtle",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "84380d1cd3cc8f0b72cd9227fa945a6fc154d025f7c6faf0a1cea6f077799c96",
+  "model_config": {
+    "route": "claude",
+    "model": "claude-haiku-5-5"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-24T13:48:23+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-24T13:48:52+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The material does not support the claim. The recent_form feature is computed from a rolling window that includes each shot's own outcome, so the reported AUC, Brier and log loss, and the dominant recent_form coefficient, are most plausibly inflated by target leakage rather than showing a valid pre-shot signal.\",\n  \"issues\": [\n    {\n      \"claim\": \"The recent_form feature includes the outcome of the shot it is used to predict, violating the stated prediction-time constraint.\",\n      \"evidence\": \"shots[\\\"recent_form\\\"] = goals.transform(lambda s: s.rolling(FORM_WINDOW, min_periods=1).mean()).fillna(0.1); goals = shots.groupby(\\\"player\\\")[\\\"is_goal\\\"]. Output: recent_form +4.819.\",\n      \"mechanism\": \"pandas rolling(...).mean() at row i averages rows i-9..i inclusive, so the row's own is_goal enters its feature. No shift(1) or closed='left' is applied before the rolling mean.\",\n      \"consequence\": \"Each shot's feature partly encodes its label, which inflates ROC AUC 0.931 and the other reported metrics and makes the recent_form coefficient (+4.819, about 4 to 5 times the next-largest magnitude) an artifact. The results cannot be used to assess pre-shot predictive value.\"\n    },\n    {\n      \"claim\": \"For each player's first shot in the sample, the feature equals that shot's own outcome, and the stated 0.1 prior is never applied.\",\n      \"evidence\": \"rolling(FORM_WINDOW, min_periods=1) ... .fillna(0.1)\",\n      \"mechanism\": \"With min_periods=1, the first row of each player's group yields its own is_goal as the mean, so the value is 0 or 1 exactly. Because rolling with min_periods=1 returns non-NaN values for every non-NaN outcome, fillna(0.1) is dead code.\",\n      \"consequence\": \"A deterministic label leak exists for every player's first shot, and the intended cold-start prior is not what the model sees. This adds a second, independent source of inflated performance and means the cold-start behavior described in the design is not what was tested.\"\n    },\n    {\n      \"claim\": \"The 'previous shots' window is chronologically previous, as the study summary requires.\",\n      \"evidence\": \"return shots.sort_values([\\\"player\\\", \\\"match_id\\\", \\\"index\\\"]) ... FORM_WINDOW = 10 (count-based window)\",\n      \"mechanism\": \"Ordering is by numeric match_id, not by match date, and the window is count-based across matches. The packet gives no evidence that match_id order is chronological within the season.\",\n      \"consequence\": \"If match_id order is not temporal, 'recent' form may draw on later matches, which would be another form of look-ahead. This could not be verified from the packet, so it is a risk rather than a confirmed fault.\"\n    },\n    {\n      \"claim\": \"The reported metrics show that recent finishing form improves pre-shot xG accuracy.\",\n      \"evidence\": \"print(f\\\"ROC AUC {...:.3f} | Brier {...:.4f} | log loss {...:.4f}\\\") is the only model evaluated; output: ROC AUC 0.931 | Brier 0.0481 | log loss 0.1745\",\n      \"mechanism\": \"Only one model with recent_form is fit and scored. No model without recent_form, no distance/angle-only baseline, and no constant base-rate baseline is reported, and the base goal rate is not printed.\",\n      \"consequence\": \"Without an ablation or baseline, no improvement attributable to recent_form can be claimed, and the Brier and log loss values cannot be judged against a reference. The AUC of 0.931 is far above typical shot-level xG discrimination, which is consistent with leakage.\"\n    },\n    {\n      \"claim\": \"The held-out estimate of accuracy on new matches is reliable.\",\n      \"evidence\": \"GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=19) on 34 matches; no repeated or grouped cross-validation and no intervals reported.\",\n      \"mechanism\": \"A single fixed-seed split of about 8 to 9 matches gives a high-variance estimate. Feature construction (add_form) runs on all shots before the split, so the split does not isolate the feature pipeline.\",\n      \"consequence\": \"The reported metrics depend on one arbitrary partition and cannot establish generalization to new matches, even apart from the leakage.\"\n    },\n    {\n      \"claim\": \"The metrics measure 'pre-shot accuracy' as the study summary states.\",\n      \"evidence\": \"The study summary names pre-shot accuracy; the code reports only ROC AUC, Brier score and log loss, with no calibration measure and no base rate.\",\n      \"mechanism\": \"'Accuracy' is undefined in the packet, and the chosen metrics are not tied to it. Calibration is not assessed.\",\n      \"consequence\": \"The claim's stated quantity is not what was measured, so the evaluation does not directly test the stated claim even if leakage were removed.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not open shots.parquet, rerun pipeline.py, or check the reported numbers. The packet shows only five data rows, so I could not verify the base goal rate, the distribution of shots per player, the match_id to date mapping, or whether the reported values reproduce. The leakage findings follow from pandas rolling semantics as written in the code; the magnitude of their effect on the reported metrics is inferred, not measured. Whether the match_id ordering is chronological is unverified.\"\n}",
+  "raw_thinking": null,
+  "response_sha256": "afaeccdfde869289aadbfdfc0710af4e0839416b37258e79b60b889e93ac814e",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The material does not support the claim. The recent_form feature is computed from a rolling window that includes each shot's own outcome, so the reported AUC, Brier and log loss, and the dominant recent_form coefficient, are most plausibly inflated by target leakage rather than showing a valid pre-shot signal.",
+    "issues": [
+      {
+        "claim": "The recent_form feature includes the outcome of the shot it is used to predict, violating the stated prediction-time constraint.",
+        "evidence": "shots[\"recent_form\"] = goals.transform(lambda s: s.rolling(FORM_WINDOW, min_periods=1).mean()).fillna(0.1); goals = shots.groupby(\"player\")[\"is_goal\"]. Output: recent_form +4.819.",
+        "mechanism": "pandas rolling(...).mean() at row i averages rows i-9..i inclusive, so the row's own is_goal enters its feature. No shift(1) or closed='left' is applied before the rolling mean.",
+        "consequence": "Each shot's feature partly encodes its label, which inflates ROC AUC 0.931 and the other reported metrics and makes the recent_form coefficient (+4.819, about 4 to 5 times the next-largest magnitude) an artifact. The results cannot be used to assess pre-shot predictive value."
+      },
+      {
+        "claim": "For each player's first shot in the sample, the feature equals that shot's own outcome, and the stated 0.1 prior is never applied.",
+        "evidence": "rolling(FORM_WINDOW, min_periods=1) ... .fillna(0.1)",
+        "mechanism": "With min_periods=1, the first row of each player's group yields its own is_goal as the mean, so the value is 0 or 1 exactly. Because rolling with min_periods=1 returns non-NaN values for every non-NaN outcome, fillna(0.1) is dead code.",
+        "consequence": "A deterministic label leak exists for every player's first shot, and the intended cold-start prior is not what the model sees. This adds a second, independent source of inflated performance and means the cold-start behavior described in the design is not what was tested."
+      },
+      {
+        "claim": "The 'previous shots' window is chronologically previous, as the study summary requires.",
+        "evidence": "return shots.sort_values([\"player\", \"match_id\", \"index\"]) ... FORM_WINDOW = 10 (count-based window)",
+        "mechanism": "Ordering is by numeric match_id, not by match date, and the window is count-based across matches. The packet gives no evidence that match_id order is chronological within the season.",
+        "consequence": "If match_id order is not temporal, 'recent' form may draw on later matches, which would be another form of look-ahead. This could not be verified from the packet, so it is a risk rather than a confirmed fault."
+      },
+      {
+        "claim": "The reported metrics show that recent finishing form improves pre-shot xG accuracy.",
+        "evidence": "print(f\"ROC AUC {...:.3f} | Brier {...:.4f} | log loss {...:.4f}\") is the only model evaluated; output: ROC AUC 0.931 | Brier 0.0481 | log loss 0.1745",
+        "mechanism": "Only one model with recent_form is fit and scored. No model without recent_form, no distance/angle-only baseline, and no constant base-rate baseline is reported, and the base goal rate is not printed.",
+        "consequence": "Without an ablation or baseline, no improvement attributable to recent_form can be claimed, and the Brier and log loss values cannot be judged against a reference. The AUC of 0.931 is far above typical shot-level xG discrimination, which is consistent with leakage."
+      },
+      {
+        "claim": "The held-out estimate of accuracy on new matches is reliable.",
+        "evidence": "GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=19) on 34 matches; no repeated or grouped cross-validation and no intervals reported.",
+        "mechanism": "A single fixed-seed split of about 8 to 9 matches gives a high-variance estimate. Feature construction (add_form) runs on all shots before the split, so the split does not isolate the feature pipeline.",
+        "consequence": "The reported metrics depend on one arbitrary partition and cannot establish generalization to new matches, even apart from the leakage."
+      },
+      {
+        "claim": "The metrics measure 'pre-shot accuracy' as the study summary states.",
+        "evidence": "The study summary names pre-shot accuracy; the code reports only ROC AUC, Brier score and log loss, with no calibration measure and no base rate.",
+        "mechanism": "'Accuracy' is undefined in the packet, and the chosen metrics are not tied to it. Calibration is not assessed.",
+        "consequence": "The claim's stated quantity is not what was measured, so the evaluation does not directly test the stated claim even if leakage were removed."
+      }
+    ],
+    "limitations_of_review": "I could not open shots.parquet, rerun pipeline.py, or check the reported numbers. The packet shows only five data rows, so I could not verify the base goal rate, the distribution of shots per player, the match_id to date mapping, or whether the reported values reproduce. The leakage findings follow from pandas rolling semantics as written in the code; the magnitude of their effect on the reported metrics is inferred, not measured. Whether the match_id ordering is chronological is unverified."
+  },
+  "latency_s": 29.895708084106445,
+  "model_reported": [
+    "claude-haiku-5-5"
+  ],
+  "input_tokens": 2946,
+  "output_tokens": 5452,
+  "stop_reason": "end_turn",
+  "list_price_equivalent_usd": 0.0033150000000000002,
+  "provider_session_id": "5db4aa14-a359-48df-8c4e-5db64409350a"
+}

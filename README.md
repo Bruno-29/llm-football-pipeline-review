@@ -50,7 +50,7 @@ uv run python -m football_review.scoring score --role final        # validate an
 uv run python -m football_review.report                            # tables + figures
 ```
 
-Collection needs `claude` (logged in) and Ollama with `qwen3:14b` and `gemma3:12b`.
+Collection needs `claude` (logged in) and a free Groq API key in `.env` (`GROQ_API_KEY=...`). The local Ollama models (Qwen3 14B, Gemma 3 12B) were stopped early and uninstalled (deviation 12); their 11 saved reviews are exploratory only.
 
 ## Offline quickstart (no LLM calls)
 

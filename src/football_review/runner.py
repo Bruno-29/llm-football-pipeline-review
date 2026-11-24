@@ -55,6 +55,8 @@ MODELS = {
 
 CORE_MODELS = ["claude-opus-5-5", "claude-haiku-5-5", "qwen3-14b", "gemma3-12b"]  # frozen core
 GROQ_MODELS = ["groq-gpt-oss-20b", "groq-qwen3.8-27b", "groq-gpt-oss-120b"]
+LOCAL_MODELS = ["qwen3-14b", "gemma3-12b"]  # stopped early (deviation 12): exploratory only
+ANALYSIS_MODELS = ["claude-opus-5-5", "claude-haiku-5-5"] + GROQ_MODELS
 
 
 def system_prompt() -> str:
