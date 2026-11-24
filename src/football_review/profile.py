@@ -76,7 +76,8 @@ def compute(judge: str = "fable") -> dict:
 def figure(prof: dict, path) -> None:
     models = MODELS
     cats = [c[1] for c in CATS]
-    mat = np.array([[np.nan if (prof[m][c]["score"] is None or prof[m][c]["n"] < 5) else prof[m][c]["score"]
+    need = {c: (3 if c in ("Paper limitations", "Critical insight") else 5) for c in cats}
+    mat = np.array([[np.nan if (prof[m][c]["score"] is None or prof[m][c]["n"] < need[c]) else prof[m][c]["score"]
                      for c in cats] for m in models])
     cmap = matplotlib.colors.LinearSegmentedColormap.from_list(
         "blue", ["#f3f7fc", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])

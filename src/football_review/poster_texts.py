@@ -87,7 +87,7 @@ def main():
         "broken version, not claimed in the repaired one). <b>Buried detection</b>: bug found when hidden in a "
         "3-pipeline module with no output. <b>No false accusations</b>: share of those reviews with no wrong claim "
         "about the code. <b>Critique</b>: share of the published limitations/findings recovered. "
-        "n = reviews per cell; hatched = not yet run or fewer than 5 reviews so far. Labels by Fable 5.2 (deviation 15).")
+        "n = reviews per cell (critique: 3 runs on one paper each); hatched = not yet run or too few reviews so far. Labels by Fable 5.2 (deviation 15).")
     T["findings"] = (
         '<section class="card finding"><h2><small>Code bugs</small>Easy with tells, harder when hidden</h2>'
         f'<div class="big">{hits}/{n_def}<span>&nbsp;found when the packet shows the symptom ({n_models} models)</span></div>'
@@ -143,8 +143,8 @@ def main():
         "<li>Judges, tie-breaker and two reviewers are all Claude models; one human sanity check only.</li>"
         "<li>Open models served by different providers (Groq, NVIDIA); some cells still running.</li>"
         "<li>Cases were built with Claude's help; one hard-mode claim has a wording artefact (deviation 17).</li>"
-        "<li><b>Next:</b> human double-coding, larger buried modules, more papers, and the planned "
-        "hierarchical model once results vary.</li></ul>")
+        "<li><b>Next:</b> human double-coding, larger buried modules, more papers, and the hierarchical "
+        "model extended to all 8 models once their hard-mode runs finish.</li></ul>")
     T["code"] = "github.com/Bruno-29/<br>llm-football-pipeline-review"
     (OUT / "texts_v2.json").write_text(json.dumps(T, indent=1))
     print("texts written;", f"core {hits}/{n_def}; models {n_models}; E8 FA: {fa_line}")

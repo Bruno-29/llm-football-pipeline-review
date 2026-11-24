@@ -155,7 +155,7 @@ def call_openai_compatible(cfg: dict, prompt: str) -> dict:
     headers = {"Authorization": f"Bearer {_env_key(*cfg['key_names'])}"}
     t0 = time.time()
     for _ in range(10):
-        r = requests.post(cfg["url"], json=body, headers=headers, timeout=900)
+        r = requests.post(cfg["url"], json=body, headers=headers, timeout=300)
         if r.status_code != 429:
             break
         try:
