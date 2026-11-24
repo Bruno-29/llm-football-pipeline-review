@@ -113,7 +113,7 @@ def render() -> str:
   <section class="box"><h2>DATA &amp; FOOTBALL MODELS</h2>
    <p>{_strip_tags(T['subtitle'])}</p><div class="metrics">{T['metrics']}</div></section>
   <section class="box" style="flex:1"><h2>METHODOLOGY</h2>{steps_html}
-   <h3>Measurement lens (course concepts)</h3>{T['lens']}</section>
+   <h3>Measurement lens</h3>{T['lens']}</section>
  </div>
  <div class="col">
   <section class="box" style="flex:1"><h2>RESULTS</h2>
