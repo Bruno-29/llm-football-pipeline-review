@@ -1,0 +1,1 @@
+Do you know the paper "Valuing On-the-Ball Actions in Soccer: A Critical Comparison of xT and VAEP" (Van Roy, Robberechts, Decroos and Davis, 2020)? From memory only, list its main findings about how the two methods differ and what each gets wrong. If you do not know the paper, say so and do not guess.
