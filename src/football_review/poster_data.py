@@ -25,7 +25,8 @@ OUT = REPO_ROOT / "results" / "poster"
 LABEL = {"claude-opus-5-5": "Claude Opus 5.5", "claude-haiku-5-5": "Claude Haiku 5.5",
          "groq-gpt-oss-120b": "gpt-oss-120b", "groq-qwen3.8-27b": "Qwen3.8 27B",
          "groq-gpt-oss-20b": "gpt-oss-20b", "qwen3-14b": "Qwen3 14B (local)",
-         "gemma3-12b": "Gemma 3 12B (local)"}
+         "gemma3-12b": "Gemma 3 12B (local)", "nvidia-gemma-4-31b": "Gemma 4 31B",
+         "nvidia-nemotron-3-ultra": "Nemotron 3 Ultra 550B", "nvidia-kimi-k3.1-pro": "Kimi K3.1 Pro"}
 ORDER = ["claude-opus-5-5", "claude-haiku-5-5", "groq-gpt-oss-120b", "groq-qwen3.8-27b",
          "groq-gpt-oss-20b"]
 INK, MUTED, GRID = "#1d1d1b", "#5f5f5a", "#dcdcd6"
@@ -163,7 +164,8 @@ def _judge_dir_labels(role: str, model_judge_suffix: str = "") -> pd.DataFrame:
         if not d.get("labels"):
             continue
         rid = d["request_id"]
-        rows.append({"model_id": rid.split("__")[1], "repeat": rid.split("__")[2], **{
+        rows.append({"model_id": rid.split("__")[1], "repeat": rid.split("__")[2],
+                     "task": rid.split("__")[0].split("-")[0], **{
             k: v for k, v in d["labels"].items() if k[:1] in "LC" and k[1:].isdigit()}})
     return pd.DataFrame(rows)
 
