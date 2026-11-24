@@ -8,4 +8,5 @@ uv run python -W ignore -m football_review.profile > /dev/null
 uv run python -W ignore -m football_review.hier > results/tables/hier_e8.txt
 uv run python -W ignore -c "from football_review import poster_data as P; P.fig_insight()"
 uv run python -W ignore -m football_review.poster_texts
+uv run python -W ignore -m football_review.poster_figs
 uv run python -m football_review.poster_ufmg
