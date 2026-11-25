@@ -12,13 +12,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from football_review.poster_data import LABEL, OUT, load  # noqa: E402
+from football_review.poster_data import LABEL, OUT, load, save  # noqa: E402
 
 ORDER = ["nvidia-gemma-4-31b", "groq-gpt-oss-120b", "nvidia-nemotron-3-ultra", "nvidia-kimi-k3.1-pro",
          "claude-haiku-5-5", "claude-opus-5-5"]
 INK, MUTED, GRID = "#1d1d1b", "#5f5f5a", "#dcdcd6"
 BLUE, LIGHT, ORANGE = "#2a78d6", "#9ec5f4", "#eb6834"
-plt.rcParams.update({"font.family": "Arial", "font.size": 13, "svg.fonttype": "none"})
+plt.rcParams.update({"font.family": "Arial", "font.size": 13, "svg.fonttype": "none", "pdf.fonttype": 42})
 
 
 def _style(ax):
@@ -49,7 +49,7 @@ def main():
                        Line2D([], [], marker="o", ls="", color=BLUE, ms=10, label="buried, no output")],
               loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=2, frameon=False, fontsize=13)
     fig.tight_layout()
-    fig.savefig(OUT / "fig_tells.svg")
+    save(fig, "fig_tells")
     plt.close(fig)
 
     e8 = load("ext_buried", "fable")
@@ -72,7 +72,7 @@ def main():
     ax.legend(handles=[Patch(color=LIGHT, label="bug present"), Patch(color=ORANGE, label="bug already fixed")],
               loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=2, frameon=False, fontsize=13)
     fig.tight_layout()
-    fig.savefig(OUT / "fig_invent.svg")
+    save(fig, "fig_invent")
     plt.close(fig)
     print("figures written:", [LABEL[m] for m in models])
 

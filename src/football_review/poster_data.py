@@ -33,7 +33,15 @@ INK, MUTED, GRID = "#1d1d1b", "#5f5f5a", "#dcdcd6"
 C_DET, C_FA = "#2a78d6", "#eb6834"
 JUDGES = {"sonnet": "", "fable": "__claude-fable-5-2"}
 
-plt.rcParams.update({"font.family": "Arial", "font.size": 11, "svg.fonttype": "none"})
+plt.rcParams.update({"font.family": "Arial", "font.size": 11, "svg.fonttype": "none", "pdf.fonttype": 42})
+PAPER_FIGS = REPO_ROOT / "paper" / "figures"
+
+
+def save(fig, name: str) -> None:
+    """Write one figure as poster SVG and paper PDF, so poster and paper never diverge."""
+    fig.savefig(OUT / f"{name}.svg")
+    PAPER_FIGS.mkdir(parents=True, exist_ok=True)
+    fig.savefig(PAPER_FIGS / f"{name}.pdf")
 
 
 def load(role: str, judge: str = "sonnet") -> pd.DataFrame | None:
@@ -187,7 +195,8 @@ def fig_insight() -> dict:
             txt = e5 if src == "E5" else e3
             with_text = (txt[txt.model_id == m][key] == "yes").mean() if key in txt else np.nan
             probe = pr[(pr.model_id == m)]
-            mem = (probe[key] == "yes").mean() if key in probe else np.nan
+            # each probe row answers only E3 or E5 items; count runs that answered this item
+            mem = (probe[key].dropna() == "yes").mean() if key in probe else np.nan
             out[f"{m}|{key}"] = {"with_text": with_text, "memory": mem}
             ax.plot([mem, with_text], [k, k], color=GRID, lw=3, zorder=1)
             ax.plot(mem, k, "o", ms=10, color="#9a9a92", mec="white", mew=2, zorder=2)
@@ -203,7 +212,7 @@ def fig_insight() -> dict:
                             Line2D([], [], marker="o", ls="", color="#9a9a92", ms=9, label="recalled from memory (no text)")],
                    loc="lower center", bbox_to_anchor=(1.0, 1.1), ncol=2, frameon=False, fontsize=13)
     fig.subplots_adjust(left=0.25, right=0.98, top=0.78, bottom=0.10, wspace=0.08)
-    fig.savefig(OUT / "fig_insight.svg")
+    save(fig, "fig_insight")
     plt.close(fig)
     return out
 

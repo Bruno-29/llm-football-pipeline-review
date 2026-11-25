@@ -49,6 +49,8 @@ def main():
                  + (f"Gemma's detection {g['mean']:+.1f} log-odds [{g['lo95']:+.1f}, {g['hi95']:+.1f}]; " if g is not None else "")
                  + f"wrong claims are higher for every other model and {v['mean']:+.1f} [{v['lo95']:+.1f}, "
                  f"{v['hi95']:+.1f}] when the bug is fixed.")
+    # run-to-run agreement on "asserted the targeted defect", per (model, packet) with 3 runs
+    agree = core.groupby(["model_id", "packet_id"]).asserted.agg(lambda x: x.nunique() == 1).mean()
     from football_review.profile import n_shown
     sparse = [m for m in ORDER if n_shown(prof[m]) < 4]
     def _core(m):
@@ -155,9 +157,9 @@ def main():
         f"<li>{hier_line}</li>"
         "</ul>")
     T["limits"] = (
-        "<ul><li>14 bug types, 2–3 runs: pilot-level evidence; few critique items (one paper each).</li>"
+        "<ul><li>16 bug pairs and 2 decoys, 2–3 runs: pilot-level evidence; few critique items (one paper each).</li>"
         "<li>Judges, tie-breaker and two reviewers are all Claude models; a few human sanity checks.</li>"
-        "<li>Open models served by Groq and NVIDIA; some runs still in progress.</li>"
+        "<li>Open models served by Groq and NVIDIA; Groq runs stopped at the free-tier daily limit, so their hard-mode samples are small.</li>"
         "<li><b>Next:</b> human double-coding, larger buried modules, more papers, and the hierarchical "
         "model extended to all 8 models once their hard-mode runs finish.</li></ul>")
     T["code"] = "github.com/Bruno-29/<br>llm-football-pipeline-review"
@@ -167,7 +169,8 @@ def main():
         "<li><b>Validity.</b> Each bug has a repair that differs in one line, so if a model flags the "
         "defect but not the repair, the defect caused the response (Borsboom). Further evidence (Messick): hidden "
         "tells, decoys, an authority cue that changed nothing, and a memory probe for contamination.</li>"
-        "<li><b>Reliability.</b> Consistency is not accuracy: repeated runs agree 93% on the core, yet "
+        "<li><b>Reliability.</b> Consistency is not accuracy: repeated runs agree "
+        f"{agree:.0%} on the core, yet "
         "Gemma repeats its wrong claims in 100% of paired runs, stably wrong. Judges as raters: κ = 0.98 on "
         "“found the bug”.</li>"
         "<li><b>Item information.</b> Items every model solves carry no information; hiding the "

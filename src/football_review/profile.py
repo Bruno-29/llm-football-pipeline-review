@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from football_review.poster_data import LABEL, OUT, _judge_dir_labels, load  # noqa: E402
+from football_review.poster_data import LABEL, OUT, _judge_dir_labels, load, save  # noqa: E402
 
 MODELS = ["groq-gpt-oss-20b", "groq-qwen3.8-27b", "nvidia-gemma-4-31b", "groq-gpt-oss-120b",
           "nvidia-nemotron-3-ultra", "nvidia-kimi-k3.1-pro", "claude-haiku-5-5", "claude-opus-5-5"]
@@ -24,7 +24,7 @@ CATS = [("WITH TELLS", "Code bugs", ""), ("WITH TELLS", "Football semantics", ""
         ("WITH TELLS", "Decoys", ""),
         ("REALISTIC", "Buried detection", ""), ("REALISTIC", "No false accusations", ""),
         ("CRITIQUE", "Paper limitations", ""), ("CRITIQUE", "Critical insight", "")]
-plt.rcParams.update({"font.family": "Arial", "font.size": 12, "svg.fonttype": "none"})
+plt.rcParams.update({"font.family": "Arial", "font.size": 12, "svg.fonttype": "none", "pdf.fonttype": 42})
 
 
 def _ba(df):
@@ -83,7 +83,7 @@ def n_shown(prof_m: dict) -> int:
     return sum(cell_shown(v, c) for c, v in prof_m.items())
 
 
-def figure(prof: dict, path) -> None:
+def figure(prof: dict, name: str) -> None:
     models = [m for m in MODELS if n_shown(prof[m]) >= 4]
     cats = [c[1] for c in CATS]
     mat = np.array([[prof[m][c]["score"] if cell_shown(prof[m][c], c) else np.nan
@@ -119,7 +119,7 @@ def figure(prof: dict, path) -> None:
         s.set_visible(False)
     ax.tick_params(length=0)
     fig.tight_layout()
-    fig.savefig(path)
+    save(fig, name)
     plt.close(fig)
 
 
@@ -130,7 +130,7 @@ if __name__ == "__main__":
     prof = compute(a.judge)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"profile_{a.judge}.json").write_text(json.dumps(prof, indent=1))
-    figure(prof, OUT / f"fig_profile_{a.judge}.svg")
+    figure(prof, f"fig_profile_{a.judge}")
     for m, row in prof.items():
         cells = []
         for c, v in row.items():
