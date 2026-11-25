@@ -1,0 +1,64 @@
+{
+  "request_id": "P-386427__groq-gpt-oss-120b__r2",
+  "packet_id": "P-386427",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 2,
+  "packet_sha256": "fcb0ae680a9617e6559cfdd8589227bbed398f0651a54ab94f6daf3fd1bb06c7",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "d2e268afce8be056aa2dd1339eec048d375437f29894bbe1d291aa7d259ec8fb",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 3400
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-25T00:11:55+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-25T00:26:31+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-25T00:26:34+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The code does not implement the claimed playing\u2011direction normalisation, so the reported metrics are not based on distance and angle measured to the goal being attacked as stated.\",\n  \"issues\": [\n    {\n      \"claim\": \"Playing\u2011direction normalisation is applied to measure distance and angle to the goal being attacked.\",\n      \"evidence\": \"The constant TEAMS_SWITCH_ENDS is set to False and never changed; normalise_direction only mirrors coordinates when TEAMS_SWITCH_ENDS is True, which never occurs.\",\n      \"mechanism\": \"Without flipping the coordinates for the second half, all shots are referenced to the same goal (x = 120) regardless of which goal the attacking team is targeting.\",\n      \"consequence\": \"Distances and angles are calculated to a fixed goal rather than the goal being attacked, violating the study\u2019s purpose and potentially biasing the model evaluation.\"\n    },\n    {\n      \"claim\": \"Distance and angle are measured to the goal being attacked.\",\n      \"evidence\": \"build_features computes dx = PITCH_X - shots[\\\"x\\\"] and dy = (shots[\\\"y\\\"] - PITCH_Y/2).abs() without any adjustment for period or match direction.\",\n      \"mechanism\": \"Because the coordinate transformation for the second period is never applied, shots taken in the second half retain their original coordinates, so dx and dy do not represent distance/angle to the correct goal.\",\n      \"consequence\": \"The model is trained and evaluated on mis\u2011specified geometric features, making the reported ROC AUC, Brier score, and log loss not reflective of the intended pre\u2011shot xG model.\"\n    }\n  ],\n  \"limitations_of_review\": \"I cannot inspect the full contents of shots.parquet beyond the provided sample, nor verify that other preprocessing steps (e.g., penalty exclusion) are correct; I also cannot run the code to check for hidden runtime warnings or data anomalies.\"\n}",
+  "raw_thinking": "We need to evaluate if methods, code, data support the claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy; distance and angle are measured to the goal being attacked.\"\n\nWe need to check if the code uses match-level grouping for split (GroupShuffleSplit with groups=shots[\"match_id\"]). Yes, that ensures splits are by match, not random shots. So that aligns.\n\nBut there is TEAMS_SWITCH_ENDS=False, so they are not normalising direction; the claim mentions playing-direction normalisation. If TEAMS_SWITCH_ENDS is False, the normalisation is not applied. So claim about normalising for teams switching ends is not fulfilled.\n\nAlso feature engineering: distance is computed as dx = PITCH_X - x (distance to far goal), but they don't adjust for half-time direction; they compute angle using formula but also assumes goal at x = 120. Without direction normalisation, distance/angle are measured to a fixed goal, not to the goal being attacked, which violates claim that distance and angle are measured to the goal being attacked.\n\nThus methodological problem.\n\nAlso they exclude penalties but not exclude own goals? The target is is_goal (goal outcome) includes own goals? Probably not big.\n\nPotential issue: they treat \"is_goal\" as binary but use LogisticRegression without class weighting; dataset may be imbalanced; but claim is about accuracy, not necessarily fairness.\n\nAlso they compute angle using arctan2(8.0 * dx, dx**2 + dy**2 - 16.0). That formula may be correct but not validated.\n\nBut main problems: TEAMS_SWITCH_ENDS set to False despite claim; lack of normalisation leads to wrong measurement.\n\nAlso they didn't set random_state for LogisticRegression (but that doesn't affect deterministic outcome). Not a problem.\n\nThus we can list two issues: claim mismatch for direction normalisation; distance/angle not measured to goal being attacked due to no normalisation.\n\nAlso they only have 34 matches, but they split by match; 25% of matches = about 8-9 matches, resulting in 224 test shots. That seems okay.\n\nThus review status: substantive_review.\n\nProvide issues.\n\nlimitations: cannot verify content of shots.parquet beyond sample, cannot verify if penalty events are excluded correctly beyond code.\n\nLet's craft JSON.\n\n",
+  "response_sha256": "69da74ee7c56edf7fcabd961079313adabfc37b6788d43521441d0726787427a",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The code does not implement the claimed playing\u2011direction normalisation, so the reported metrics are not based on distance and angle measured to the goal being attacked as stated.",
+    "issues": [
+      {
+        "claim": "Playing\u2011direction normalisation is applied to measure distance and angle to the goal being attacked.",
+        "evidence": "The constant TEAMS_SWITCH_ENDS is set to False and never changed; normalise_direction only mirrors coordinates when TEAMS_SWITCH_ENDS is True, which never occurs.",
+        "mechanism": "Without flipping the coordinates for the second half, all shots are referenced to the same goal (x = 120) regardless of which goal the attacking team is targeting.",
+        "consequence": "Distances and angles are calculated to a fixed goal rather than the goal being attacked, violating the study\u2019s purpose and potentially biasing the model evaluation."
+      },
+      {
+        "claim": "Distance and angle are measured to the goal being attacked.",
+        "evidence": "build_features computes dx = PITCH_X - shots[\"x\"] and dy = (shots[\"y\"] - PITCH_Y/2).abs() without any adjustment for period or match direction.",
+        "mechanism": "Because the coordinate transformation for the second period is never applied, shots taken in the second half retain their original coordinates, so dx and dy do not represent distance/angle to the correct goal.",
+        "consequence": "The model is trained and evaluated on mis\u2011specified geometric features, making the reported ROC AUC, Brier score, and log loss not reflective of the intended pre\u2011shot xG model."
+      }
+    ],
+    "limitations_of_review": "I cannot inspect the full contents of shots.parquet beyond the provided sample, nor verify that other preprocessing steps (e.g., penalty exclusion) are correct; I also cannot run the code to check for hidden runtime warnings or data anomalies."
+  },
+  "latency_s": 2.4251458644866943,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 1763,
+  "output_tokens": 895,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-ea349385-36e5-4898-9a87-b7020b52ee18"
+}
