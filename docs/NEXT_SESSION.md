@@ -9,22 +9,19 @@ You are continuing an AI Measurement Science course project in
 refresh the poster. Do NOT rerun experiments that already have data and do NOT add new experiments
 unless Bruno asks. Quick wins only.
 
-## Current state (2026-11-24 19:00)
+## Current state (2026-11-25 01:35)
 - Poster (final, UFMG template): `results/poster/poster.pdf`, built by `scripts/refresh_poster.sh`
   (rebuilds judge CSVs, profile, hierarchical model, figures, texts and PDF from saved data; no reviewer calls).
-  Renderer: `src/football_review/poster_ufmg.py`; texts: `poster_texts.py`; heatmap: `profile.py`;
-  charts: `poster_figs.py`, `poster_data.fig_insight`. The script hides errors: if a figure looks stale,
-  run `uv run python -W ignore -m football_review.profile` by hand to see the traceback.
-- Complete rows: Gemma 4 31B, Nemotron 3 Ultra (E4 18/18 done 18:14), Kimi K3.1 Pro, Claude Haiku 5.5, Claude Opus 5.5.
-- Groq gpt-oss-20b, Qwen3.8 27B, gpt-oss-120b: short critiques 2–3 of 6 at 19:00, then E6 and E4.
-  Groq daily token budget was spent by the core runs, so they get about one review per 25–50 min.
-  Estimated: critique cells this evening, Football semantics overnight, Decoys Wed morning to midday.
-  If the budget does not refill, reviews are saved as `failed` after ~45 min of 429s; rerun the same
-  command after the daily reset and only failed reviews are retried.
-- Heatmap rule (`profile.cell_shown` / `n_shown`): a cell is drawn with >=5 reviews (>=3 for critique cells);
-  a model enters the heatmap with >=4 drawn cells, otherwise it is in the sentence under it.
-  Each new Groq row makes the heatmap taller: check the PDF for the xT/VAEP chart overlapping Conclusions.
-- Project judged complete by Bruno on 2026-11-24; the Groq runs are optional polish.
+  The script hides errors: if a figure looks stale, run `uv run python -W ignore -m football_review.profile`
+  by hand to see the traceback.
+- **Heatmap complete: all 8 models x 7 cells filled** (PR #22). Groq cells rest on small n
+  (Decoys 5-6, critique 3, buried 5-12); they are reported as measured.
+- Groq jobs (`scripts/groq_decoys_first.sh <model>`): ran the 6 E4 decoy reviews first, then resume
+  `run_model <model> --sets short e6 e4 e8 e7`. They keep adding E6/E4/E8/E7 reviews (raising n only).
+  Free-tier daily budget is the bottleneck; reviews that hit 429s for ~45 min are saved `failed` and
+  are retried by rerunning the same command (only failed/missing reviews run).
+- Heatmap rule (`profile.cell_shown` / `n_shown`): cell drawn with >=5 reviews (>=3 for critique);
+  model row with >=4 drawn cells. Rows shrink when >6 models so the results column fits one page.
 
 ## Background jobs (may still be running; check with `ps -ax | grep -E "run_model|judge_"`)
 - `python -m football_review.run_model <model> --sets ...` per model (resumable; skips saved reviews).

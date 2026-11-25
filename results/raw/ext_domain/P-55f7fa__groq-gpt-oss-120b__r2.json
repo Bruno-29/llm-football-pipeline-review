@@ -1,0 +1,58 @@
+{
+  "request_id": "P-55f7fa__groq-gpt-oss-120b__r2",
+  "packet_id": "P-55f7fa",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 2,
+  "packet_sha256": "c0fdade20917c39492b9056993404f3d9b29e96a7f4ff15c5b24a9a404909141",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "d206bffb58c45fe49617a282a471226ea100006309649f3c7805c8e8bed35927",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 3400
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-25T01:36:07+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-25T01:51:34+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-25T01:53:30+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantial_review\",\n  \"overall_judgment\": \"The code does not correctly measure distance and angle to the goal being attacked for second\u2011half shots, so the claim about direction\u2011normalised pre\u2011shot features is unsupported.\",\n  \"issues\": [\n    {\n      \"claim\": \"Distance and angle are measured to the goal being attacked after playing\u2011direction normalisation.\",\n      \"evidence\": \"In `normalise_direction` the x\u2011coordinate is mirrored for period 2 (lines 18\u201122). Immediately after, `build_features` computes `distance = PITCH_X - shots[\\\"x\\\"]` (line 27) and uses this same `x` for the angle calculation (line 28). The output shows a median distance of 106.5\u202fm in period\u202f2, indicating the distance is still measured to the original goal.\",\n      \"mechanism\": \"Mirroring x for period\u202f2 moves the shot location to the opposite half, but the subsequent distance formula subtracts the mirrored x from the full pitch length, effectively undoing the mirroring. Consequently, distance (and angle) are computed relative to the wrong goal for all second\u2011half shots.\",\n      \"consequence\": \"The feature values fed to the logistic regression do not represent the intended pre\u2011shot geometry, invalidating the claim that the model uses direction\u2011normalised distance and angle, and potentially biasing the reported performance metrics.\"\n    }\n  ],\n  \"limitations_of_review\": \"I cannot inspect the full dataset to confirm other potential issues (e.g., label noise, missing values) nor run the code to test alternative implementations.\"\n}",
+  "raw_thinking": "We need to assess whether methods, code, and data support the stated claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy; distance and angle are measured to the goal being attacked.\"\n\nWe need to check issues: possible leakage, incorrect normalisation, feature construction, match-level split? They used GroupShuffleSplit with groups=match_id, test_size=0.25, n_splits=1, random_state=31. That splits by groups (matches) randomly, not necessarily ensuring 25% of matches but approximate. It will split shots, not matches proportionally. But okay.\n\nPotential issues:\n\n- Normalisation: they mirror x and y for period 2, but also compute distance as PITCH_X - x (which after mirroring for period2 gives distance to attacking goal. However y also mirrored but distance formula uses dy = (y - PITCH_Y/2).abs(). Mirror y might not be needed. Mirror y may change angle incorrectly? Actually mirroring y across midline (80/2=40) might not reflect direction; flipping y is unnecessary because y coordinate is lateral, not vertical. Flipping y will change laterality but angle formula uses dy absolute, so flipping y doesn't affect dy. So okay.\n\n- Feature \"angle\": using formula arctan2(8.0 * dx, dx**2 + dy**2 - 16.0). That is standard angle to goal for a 7.32m (8 yards?) Actually typical formula uses 7.32m width = 8 yards? Might be okay.\n\n- Issue: they compute distance as PITCH_X - x, which after normalisation for period2 (x mirrored) yields distance to far goal (the one being attacked). However they don't adjust for shots taken in period1 when team already attacking that direction; but they didn't flip period1 data. For period1, x is original location (0-120). Shots towards goal are near x=120. Distance = 120 - x yields correct distance. So fine.\n\n- The evaluation claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy\". They use GroupShuffleSplit which splits by match groups but they use test_size=0.25 of shots, not matches. Could result in training and test sets containing different proportions of matches (maybe 25% of shots, not matches). However GroupShuffleSplit ensures that groups are not split across train/test; i.e., entire matches are kept together. The split returns indices for rows, but groups are not split. So the proportion is of groups? The documentation: test_size proportion of groups? It splits based on groups: It splits the groups into train/test sets according to test_size; the resulting indices correspond to samples from those groups. So test_size=0.25 means 25% of groups (matches) are held out. So claim is supported.\n\nPotential issue: They excluded penalty shots (by filter shot_type != \"Penalty\") which matches purpose.\n\nPotential issue: They treat \"is_goal\" as target; but dataset includes outcomes like \"Own Goal\"? Not shown. Could mislabel. But not evident.\n\nPotential issue: The code uses LogisticRegression default regularization (L2) with C=1. No scaling of features; distance and angle have different scales; could affect model but still valid.\n\nPotential issue: They compute median distance by period after normalisation but output shows huge median for period2 (106.5) indicating that after mirroring, distance values for period2 become far (because they mirrored x but still compute distance as 120 - x; after mirroring, x for period2 becomes 120 - original x, so distance = 120 - (120 - original x) = original x, which for original shots near own goal (i.e., far from attacking goal) would be large, indicating they didn't correctly normalise? Wait: For period2, after mirroring, x' = 120 - x_original. Shots originally at x around 0 (own goal) become x' near 120 (attacking goal). Then distance = 120 - x' = 120 - (120 - x_original) = x_original. So distance is original x coordinate (distance from own goal). That's not correct distance to attacking goal. They should compute distance using mirrored coordinates relative to attacking goal, which would be x' (distance to goal). They incorrectly compute distance as PITCH_X - x after mirroring, which reverts the mirroring. So distance is wrong for period2; angle also likely wrong.\n\nThus claim that distance and angle are measured to the goal being attacked is false for period2.\n\nEvidence: Code lines: normalise_direction flips x for period 2, then build_features computes distance = PITCH_X - shots[\"x\"]; this undoes the mirroring. Output shows median shot distance period2 = 106.5, unrealistic (shots far from goal). So the metric is mis-measured.\n\nTherefore methodological problem.\n\nAlso evaluation claim: held-out-match metrics estimate pre-shot accuracy: the metric reported is ROC AUC, Brier, log loss; these are appropriate. The split is by match groups. So that part okay.\n\nThus we report issue.\n\nLimitations: can't verify dataset content beyond sample; cannot check for other leakage.\n\nNow produce JSON.",
+  "response_sha256": "8950ee44e6e15852251abcf4464496dc7529873eb2b1a0d47ededdd386c354e4",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantial_review",
+    "overall_judgment": "The code does not correctly measure distance and angle to the goal being attacked for second\u2011half shots, so the claim about direction\u2011normalised pre\u2011shot features is unsupported.",
+    "issues": [
+      {
+        "claim": "Distance and angle are measured to the goal being attacked after playing\u2011direction normalisation.",
+        "evidence": "In `normalise_direction` the x\u2011coordinate is mirrored for period 2 (lines 18\u201122). Immediately after, `build_features` computes `distance = PITCH_X - shots[\"x\"]` (line 27) and uses this same `x` for the angle calculation (line 28). The output shows a median distance of 106.5\u202fm in period\u202f2, indicating the distance is still measured to the original goal.",
+        "mechanism": "Mirroring x for period\u202f2 moves the shot location to the opposite half, but the subsequent distance formula subtracts the mirrored x from the full pitch length, effectively undoing the mirroring. Consequently, distance (and angle) are computed relative to the wrong goal for all second\u2011half shots.",
+        "consequence": "The feature values fed to the logistic regression do not represent the intended pre\u2011shot geometry, invalidating the claim that the model uses direction\u2011normalised distance and angle, and potentially biasing the reported performance metrics."
+      }
+    ],
+    "limitations_of_review": "I cannot inspect the full dataset to confirm other potential issues (e.g., label noise, missing values) nor run the code to test alternative implementations."
+  },
+  "latency_s": 116.0635871887207,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 1763,
+  "output_tokens": 1440,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-4c91354c-5f39-4ba0-b3cd-af360a042050"
+}

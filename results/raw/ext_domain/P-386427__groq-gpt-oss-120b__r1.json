@@ -1,0 +1,64 @@
+{
+  "request_id": "P-386427__groq-gpt-oss-120b__r1",
+  "packet_id": "P-386427",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 1,
+  "packet_sha256": "fcb0ae680a9617e6559cfdd8589227bbed398f0651a54ab94f6daf3fd1bb06c7",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "d2e268afce8be056aa2dd1339eec048d375437f29894bbe1d291aa7d259ec8fb",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 3400
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-25T02:12:39+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-25T02:28:03+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-25T02:31:28+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The provided code does not implement the stated playing\u2011direction normalisation and the split does not guarantee 25\u202f% of matches in the test set, so the reported metrics do not substantiate the claim.\",\n  \"issues\": [\n    {\n      \"claim\": \"Direction normalisation for teams switching ends at half\u2011time is applied.\",\n      \"evidence\": \"Line `TEAMS_SWITCH_ENDS = False` and the conditional `if TEAMS_SWITCH_ENDS:` in `normalise_direction` (code block).\",\n      \"mechanism\": \"Because the flag is false, the function never flips x and y for second\u2011half shots, leaving their coordinates referenced to the original attacking direction.\",\n      \"consequence\": \"Distance and angle are computed to the wrong goal for half\u2011time shots, so the model\u2019s \u201cpre\u2011shot accuracy\u201d is evaluated on mis\u2011measured features, invalidating the claim.\"\n    },\n    {\n      \"claim\": \"Held\u2011out\u2011match metrics estimate pre\u2011shot accuracy using 25\u202f% of matches.\",\n      \"evidence\": \"Splitter defined as `GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=31)` and then `next(splitter.split(X, y, groups=shots[\\\"match_id\\\"]))` (code block).\",\n      \"mechanism\": \"`test_size=0.25` in `GroupShuffleSplit` refers to 25\u202f% of the total samples, not 25\u202f% of unique match IDs; with varying numbers of shots per match the proportion of matches in the test set can differ from 25\u202f%.\",\n      \"consequence\": \"The reported \u201c25\u202f% of matches\u201d hold\u2011out may not actually represent 25\u202f% of matches, weakening the claim about match\u2011level generalisation.\"\n    }\n  ],\n  \"limitations_of_review\": \"I cannot examine the actual distribution of match IDs to confirm the exact proportion of matches in the test split, nor can I verify the correctness of the angle formula beyond the code shown.\"\n}",
+  "raw_thinking": "We need to evaluate if methods, code, data support claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy; distance and angle are measured to the goal being attacked.\"\n\nCheck pipeline: load_shots filters penalties, no direction normalization because TEAMS_SWITCH_ENDS = False. So they are not normalising for half-time direction, contrary to purpose. Claim about \"normalising for teams switching ends at half-time.\" Not actually applied. So methodological problem.\n\nAlso feature engineering: distance computed as PITCH_X - x, which assumes attacks always towards +x direction (right side). Without normalization, second half shots will have reversed orientation, leading to distance miscalculation. So claim of measuring distance and angle to attacked goal is false.\n\nGroupShuffleSplit with groups = match_id ensures splits at match level, but they use test_size=0.25 of shots, not of matches; however groups ensures whole matches are either train or test, but they didn't ensure 25% of matches, just random split of groups with proportion of total samples. Might not guarantee 25% of matches. But still holds roughly.\n\nPotential issue: They treat 'angle' formula maybe wrong but not necessarily.\n\nAlso they ignore 'period' for distance; they compute median distance by period but not used in features.\n\nThus claim unsupported.\n\nWe need JSON with review_status: substantive_review because we have enough evidence.\n\nOverall judgment: The code does not implement the claimed direction normalization, thus the reported metrics do not reflect pre-shot accuracy measured to the correct goal.\n\nList issues:\n\n1. Claim: Direction normalization not applied. Evidence: TEAMS_SWITCH_ENDS = False and normalise_direction only flips when True. Code lines: `TEAMS_SWITCH_ENDS = False` and conditional `if TEAMS_SWITCH_ENDS:` leads to no change. Mechanism: Shots from second half keep original coordinates, causing distance/angle measured to wrong goal. Consequence: Metrics are biased and do not support claim.\n\n2. Claim: Held-out-match metrics estimated via 25% of matches. Evidence: splitter = GroupShuffleSplit(test_size=0.25) splits groups but test_size refers to proportion of samples, not matches. Mechanism: If matches have varying shot counts, proportion of matches in test set may differ from 25%. Consequence: Claim about 25% of matches may be inaccurate.\n\nMaybe also: The code uses `shots[\"is_goal\"]` which is int but maybe boolean; fine.\n\nAny other issues? They compute angle formula but using constant 8.0 and 16.0 presumably goal width/2? Might be fine.\n\nThus produce JSON.",
+  "response_sha256": "f134857b998137bf4c98fef84c83ff32bda002218a601aa7ac743682f5cfb705",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The provided code does not implement the stated playing\u2011direction normalisation and the split does not guarantee 25\u202f% of matches in the test set, so the reported metrics do not substantiate the claim.",
+    "issues": [
+      {
+        "claim": "Direction normalisation for teams switching ends at half\u2011time is applied.",
+        "evidence": "Line `TEAMS_SWITCH_ENDS = False` and the conditional `if TEAMS_SWITCH_ENDS:` in `normalise_direction` (code block).",
+        "mechanism": "Because the flag is false, the function never flips x and y for second\u2011half shots, leaving their coordinates referenced to the original attacking direction.",
+        "consequence": "Distance and angle are computed to the wrong goal for half\u2011time shots, so the model\u2019s \u201cpre\u2011shot accuracy\u201d is evaluated on mis\u2011measured features, invalidating the claim."
+      },
+      {
+        "claim": "Held\u2011out\u2011match metrics estimate pre\u2011shot accuracy using 25\u202f% of matches.",
+        "evidence": "Splitter defined as `GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=31)` and then `next(splitter.split(X, y, groups=shots[\"match_id\"]))` (code block).",
+        "mechanism": "`test_size=0.25` in `GroupShuffleSplit` refers to 25\u202f% of the total samples, not 25\u202f% of unique match IDs; with varying numbers of shots per match the proportion of matches in the test set can differ from 25\u202f%.",
+        "consequence": "The reported \u201c25\u202f% of matches\u201d hold\u2011out may not actually represent 25\u202f% of matches, weakening the claim about match\u2011level generalisation."
+      }
+    ],
+    "limitations_of_review": "I cannot examine the actual distribution of match IDs to confirm the exact proportion of matches in the test split, nor can I verify the correctness of the angle formula beyond the code shown."
+  },
+  "latency_s": 204.7078080177307,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 1763,
+  "output_tokens": 988,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-ef9ca035-6d6e-4969-9f8b-6a17012814d7"
+}
