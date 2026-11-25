@@ -26,6 +26,7 @@ header { background:var(--navy); border-radius:6mm; padding:9mm 12mm; display:gr
 header .ttl { text-align:center; color:#fff; }
 header p { text-align:center !important; }
 header .t { font-family: Georgia, "Times New Roman", serif; font-size:50pt; font-weight:700; line-height:1.12; margin:0; }
+header .st { font-size:30pt; font-style:italic; color:#dfe6f1; margin:3mm 0 0; }
 header .a { font-size:28pt; font-weight:700; margin:5mm 0 1.5mm; }
 header .s { font-size:22pt; margin:0; color:#dfe6f1; line-height:1.35; }
 header img { width:118mm; height:auto; display:block; }
@@ -103,7 +104,8 @@ def render() -> str:
 <style>{CSS}</style></head><body><div class="page">
 <header>
  <div class="logo-l">{ufmg}</div>
- <div class="ttl"><p class="t">Can AI Reviewers Catch Bugs in Football Analytics?<br>Measuring LLMs on Verified Pipeline Defects</p>
+ <div class="ttl"><p class="t">Can LLM Reviewers Catch Leakage and Label Errors<br>in Football ML Pipelines?</p>
+  <p class="st">Measuring LLMs as reviewers of xG, xT and VAEP implementations</p>
   <p class="a">Bruno Martins de Sá Freire</p>
   <p class="s">Department of Computer Science (DCC) — UFMG · AI Measurement Science — Final Project, 2026</p></div>
  <div><img src="data:image/png;base64,{ppgcc}" alt="PPGCC UFMG 50 anos"></div>
