@@ -9,7 +9,7 @@ You are continuing an AI Measurement Science course project in
 refresh the poster. Do NOT rerun experiments that already have data and do NOT add new experiments
 unless Bruno asks. Quick wins only.
 
-## Current state (2026-11-25 01:35)
+## Current state (2026-11-25 03:50)
 - Poster (final, UFMG template): `results/poster/poster.pdf`, built by `scripts/refresh_poster.sh`
   (rebuilds judge CSVs, profile, hierarchical model, figures, texts and PDF from saved data; no reviewer calls).
   The script hides errors: if a figure looks stale, run `uv run python -W ignore -m football_review.profile`
@@ -20,6 +20,8 @@ unless Bruno asks. Quick wins only.
   `run_model <model> --sets short e6 e4 e8 e7`. They keep adding E6/E4/E8/E7 reviews (raising n only).
   Free-tier daily budget is the bottleneck; reviews that hit 429s for ~45 min are saved `failed` and
   are retried by rerunning the same command (only failed/missing reviews run).
+- At 03:50: gpt-oss-120b finished E6 (18) and is on E4; gpt-oss-20b E6 11/18, Qwen3.8 16/18.
+  Failed (429, to retry by rerunning): P-07b473 r1/r3, P-55f7fa r2, P-6f81d1 r2 (all gpt-oss-20b, E6).
 - Heatmap rule (`profile.cell_shown` / `n_shown`): cell drawn with >=5 reviews (>=3 for critique);
   model row with >=4 drawn cells. Rows shrink when >6 models so the results column fits one page.
 
