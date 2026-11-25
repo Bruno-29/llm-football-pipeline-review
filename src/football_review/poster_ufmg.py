@@ -104,8 +104,8 @@ def render() -> str:
 <style>{CSS}</style></head><body><div class="page">
 <header>
  <div class="logo-l">{ufmg}</div>
- <div class="ttl"><p class="t">Can LLM Reviewers Catch Leakage and Label Errors<br>in Football ML Pipelines?</p>
-  <p class="st">Measuring LLMs as reviewers of xG, xT and VAEP implementations</p>
+ <div class="ttl"><p class="t">Measuring LLMs as Reviewers<br>of Football ML Pipelines</p>
+  <p class="st">Detection, false alarms and critique on xG, xT and VAEP</p>
   <p class="a">Bruno Martins de Sá Freire</p>
   <p class="s">Department of Computer Science (DCC) — UFMG · AI Measurement Science — Final Project, 2026</p></div>
  <div><img src="data:image/png;base64,{ppgcc}" alt="PPGCC UFMG 50 anos"></div>
