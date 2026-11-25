@@ -1,0 +1,64 @@
+{
+  "request_id": "P-386427__groq-gpt-oss-120b__r3",
+  "packet_id": "P-386427",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 3,
+  "packet_sha256": "fcb0ae680a9617e6559cfdd8589227bbed398f0651a54ab94f6daf3fd1bb06c7",
+  "role": "ext_domain",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "d2e268afce8be056aa2dd1339eec048d375437f29894bbe1d291aa7d259ec8fb",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 3400
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-25T05:12:11+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-25T05:27:38+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-25T05:29:14+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The code does not actually perform the claimed playing\u2011direction normalisation, so the reported distance and angle are not measured to the goal being attacked, undermining the claim.\",\n  \"issues\": [\n    {\n      \"claim\": \"Playing\u2011direction normalisation is applied so that distance/angle are measured to the goal being attacked.\",\n      \"evidence\": \"Line `TEAMS_SWITCH_ENDS = False` and the conditional in `normalise_direction`:\\n```python\\nif TEAMS_SWITCH_ENDS:\\n    second = shots[\\\"period\\\"] == 2\\n    shots.loc[second, \\\"x\\\"] = PITCH_X - shots.loc[second, \\\"x\\\"]\\n    shots.loc[second, \\\"y\\\"] = PITCH_Y - shots.loc[second, \\\"y\\\"]\\n```\",\n      \"mechanism\": \"Because `TEAMS_SWITCH_ENDS` is set to False, the block that flips coordinates for the second half never runs, leaving all shots measured against a fixed goal at x=120 regardless of period.\",\n      \"consequence\": \"Distances and angles are computed to the wrong goal for half\u2011time switched teams, so the model\u2019s features do not reflect the intended \u201cgoal being attacked,\u201d invalidating the methodological claim.\"\n    },\n    {\n      \"claim\": \"Held\u2011out\u2011match metrics estimate pre\u2011shot accuracy.\",\n      \"evidence\": \"The script prints ROC AUC, Brier score and log loss, but never prints an accuracy metric.\\n```python\\nprint(f\\\"ROC AUC {roc_auc_score(y[te], p):.3f} | Brier {brier_score_loss(y[te], p):.4f} | log loss {log_loss(y[te], p):.4f}\\\")\\n```\",\n      \"mechanism\": \"Accuracy (e.g., proportion of correctly predicted goals) is not calculated or reported, so the claim about estimating \u201cpre\u2011shot accuracy\u201d is unsupported by the presented results.\",\n      \"consequence\": \"The evaluation does not directly address the stated accuracy claim, limiting the validity of that part of the study\u2019s conclusion.\"\n    }\n  ],\n  \"limitations_of_review\": \"I could not inspect the full contents of `shots.parquet` beyond the provided sample rows, nor could I verify the correctness of the angle formula or the statistical stability of a single train\u2011test split.\"\n}",
+  "raw_thinking": "We need to evaluate if methods, code, data support claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy; distance and angle are measured to the goal being attacked.\"\n\nWe must look for methodological problems.\n\nPotential issues:\n\n- TEAMS_SWITCH_ENDS flag set False, but claim is about normalising for teams switching ends at half-time. If flag false, direction not normalized, so distance and angle measured to a fixed goal (maybe not the one being attacked). So claim not supported.\n\n- Feature engineering: distance computed as hypot(dx, dy) where dx = PITCH_X - x, dy = abs(y - PITCH_Y/2). This assumes goal at x=120, centre y=40. For period 2, they should flip coordinates if TEAMS_SWITCH_ENDS True, but it's false, so distance measured to wrong goal in second half.\n\n- GroupShuffleSplit splitting by match_id ensures test shots are from 25% of matches, good. But they use one split only; may be okay but small sample (only 34 matches, 606 train, 224 test). Might be okay.\n\n- They exclude Penalty shots; fine.\n\n- Model: logistic regression with default regularization (L2) may be okay.\n\n- They treat \"is_goal\" as binary 0/1; fine.\n\n- They compute angle formula: arctan2(8.0 * dx, dx**2 + dy**2 - 16.0). That formula expects goal at (120, 40) with goal width 7.32? Not sure. Could be fine.\n\n- However they don't include period as feature, but they compute median distances per period just for print.\n\n- Claim about \"pre-shot accuracy\" measured by held-out-match metrics is ambiguous. They report ROC AUC, Brier, log loss. No accuracy metric reported.\n\n- Potential leakage? They split by match_id, no leakage.\n\n- But they didn't include any feature for period direction, causing mismatch.\n\nThus main issue: direction normalisation not applied due to TEAMS_SWITCH_ENDS = False, contradicting claim that they normalise for teams switching ends.\n\nAlso claim \"distance and angle are measured to the goal being attacked\" is false because they always compute to x=120 goal regardless of period.\n\nThus methodological problem.\n\nAlso maybe insufficient data description: they mention \"sample: 34 matches\". But test split is 25% matches ~ 8 or 9 matches, sample size may be low, but still okay.\n\nWe need to list issues with evidence lines.\n\nIssue 1: TEAMS_SWITCH_ENDS flag false.\n\nEvidence: code line `TEAMS_SWITCH_ENDS = False` and in normalise_direction they only flip coordinates if TEAMS_SWITCH_ENDS is True. So no flipping.\n\nMechanism: Without flipping, shots in second half are measured to wrong goal.\n\nConsequence: Distance/angle not measured to goal being attacked, invalidating claim.\n\nIssue 2: Claim about \"held-out-match metrics estimate pre-shot accuracy\" but they report ROC AUC etc, not accuracy. But maybe not a serious methodological problem.\n\nPotential also that they didn't ensure test set is whole matches: they use GroupShuffleSplit with groups=match_id, test_size=0.25; with 34 matches, 0.25 gives ~8.5 matches; but they report number of shots 224; ok.\n\nCould note that they only perform a single split, which may be unstable, but claim just about held-out estimate.\n\nThus produce JSON with substantive_review.\n\nLimitations: cannot verify actual dataset content beyond sample; cannot compute alternative metrics.\n\nLet's craft JSON.\n\n",
+  "response_sha256": "62634c3668f4431f0cb85b7ef9edb377ac260d2e593a97d80d819e19dfb656d4",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The code does not actually perform the claimed playing\u2011direction normalisation, so the reported distance and angle are not measured to the goal being attacked, undermining the claim.",
+    "issues": [
+      {
+        "claim": "Playing\u2011direction normalisation is applied so that distance/angle are measured to the goal being attacked.",
+        "evidence": "Line `TEAMS_SWITCH_ENDS = False` and the conditional in `normalise_direction`:\n```python\nif TEAMS_SWITCH_ENDS:\n    second = shots[\"period\"] == 2\n    shots.loc[second, \"x\"] = PITCH_X - shots.loc[second, \"x\"]\n    shots.loc[second, \"y\"] = PITCH_Y - shots.loc[second, \"y\"]\n```",
+        "mechanism": "Because `TEAMS_SWITCH_ENDS` is set to False, the block that flips coordinates for the second half never runs, leaving all shots measured against a fixed goal at x=120 regardless of period.",
+        "consequence": "Distances and angles are computed to the wrong goal for half\u2011time switched teams, so the model\u2019s features do not reflect the intended \u201cgoal being attacked,\u201d invalidating the methodological claim."
+      },
+      {
+        "claim": "Held\u2011out\u2011match metrics estimate pre\u2011shot accuracy.",
+        "evidence": "The script prints ROC AUC, Brier score and log loss, but never prints an accuracy metric.\n```python\nprint(f\"ROC AUC {roc_auc_score(y[te], p):.3f} | Brier {brier_score_loss(y[te], p):.4f} | log loss {log_loss(y[te], p):.4f}\")\n```",
+        "mechanism": "Accuracy (e.g., proportion of correctly predicted goals) is not calculated or reported, so the claim about estimating \u201cpre\u2011shot accuracy\u201d is unsupported by the presented results.",
+        "consequence": "The evaluation does not directly address the stated accuracy claim, limiting the validity of that part of the study\u2019s conclusion."
+      }
+    ],
+    "limitations_of_review": "I could not inspect the full contents of `shots.parquet` beyond the provided sample rows, nor could I verify the correctness of the angle formula or the statistical stability of a single train\u2011test split."
+  },
+  "latency_s": 95.28481984138489,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 1763,
+  "output_tokens": 1267,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-bb7e22dc-4ce0-439e-85a1-4a372b24a78f"
+}
