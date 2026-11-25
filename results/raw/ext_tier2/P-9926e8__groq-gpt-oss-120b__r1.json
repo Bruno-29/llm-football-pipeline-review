@@ -1,0 +1,51 @@
+{
+  "request_id": "P-9926e8__groq-gpt-oss-120b__r1",
+  "packet_id": "P-9926e8",
+  "model_id": "groq-gpt-oss-120b",
+  "repeat": 1,
+  "packet_sha256": "43c2b09c8c1115ad242511dc1e7c792f67b4a9fe625995809b3db1fe583a4f60",
+  "role": "ext_tier2",
+  "prompt_sha256": "b8a49cd300bd4557f367e42cf8805523e211d84a5775c25c394777156bdc1c9d",
+  "request_sha256": "019311e91f42313457dae9ce85106b884234c0b3499e9415365073bcd24e4f13",
+  "model_config": {
+    "route": "groq",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "max_completion_tokens": 3400
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_utc": "2026-11-25T07:50:14+00:00",
+      "status": "transport_error",
+      "error": "429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "attempt": 2,
+      "started_utc": "2026-11-25T08:05:40+00:00",
+      "status": "ok"
+    }
+  ],
+  "transport_status": "ok",
+  "completed_utc": "2026-11-25T08:07:44+00:00",
+  "raw_text": "{\n  \"review_status\": \"substantive_review\",\n  \"overall_judgment\": \"The provided code, data processing, and reported metrics are consistent with the claim that held\u2011out\u2011match evaluation (25% of matches) estimates pre\u2011shot accuracy on new matches.\",\n  \"issues\": [],\n  \"limitations_of_review\": \"Unable to inspect the full dataset for hidden biases, verify uniqueness of player identifiers across teams, or assess the statistical stability of the results beyond the reported point estimates.\"\n}",
+  "raw_thinking": "We need to assess whether methods, code, data support claim: \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy on new matches.\" So they split by match groups, hold out 25% of matches. They compute ROC AUC, Brier, log loss, and mean xG close to goal rate. Issues: potential data leakage: player_finishing feature computed using all shots? They compute smoothed player finishing using fit_rows which is train_idx. In add_player_finishing they compute base_rate from fit, then compute smoothed per player based on training rows only, then map to all shots (including test). That's okay, because they only use training data for the estimate, and fill missing players with base_rate (global). No leakage.\n\nPotential issue: They excluded penalties from load_shots, but later they also compute player_finishing based on training data only; however they still have other shot types like \"Penalty\" removed earlier.\n\nPotential problem: The evaluation claim is about \"pre-shot accuracy on new matches\". They compute metrics on test shots, but they use match-level holdout; okay.\n\nPotential problems: small sample size: only 13 held-out matches, 317 shots, might not be enough for robust estimate, but that's a limitation not a methodological error.\n\nPotential issue: they treat each shot as independent, ignoring intra-match correlation; but they hold out entire matches to avoid leakage. That's fine.\n\nPotential issue: they use logistic regression with default regularization (L2) and default C=1.0. Might overfit due to limited data; but they evaluate on held-out matches.\n\nPotential issue: they compute angle formula but may have bug; not central to claim.\n\nPotential issue: The \"player_finishing\" coefficient is huge +3.84, maybe indicating leakage if player_finishing includes target info (e.g., includes test data). Let's double-check: add_player_finishing uses fit_rows (training indices) to compute smoothed rates. If a player appears only in test set, they fill with base_rate, which is overall training goal rate. That's okay. But if a player appears both in train and test, the smoothed estimate uses training data only; no leakage.\n\nPotential issue: They compute base_rate as fit[\"is_goal\"].mean(). That's the training goal rate (0.073). The smoothed estimate for players includes prior of 10 shots * base_rate. This might cause shrinkage but fine.\n\nPotential issue: The claim says \"pre-shot accuracy on new matches\". They evaluate on held-out matches, which are new matches (not seen in training). So claim supported.\n\nBut maybe there is a methodological flaw: they compute test goal rate and mean xG; but they use same test set for evaluation. That's okay.\n\nPotential issue: they use GroupShuffleSplit with random_state 24, but they don't set stratification by outcome, so test set may have different goal rate distribution than overall. Could affect estimate but not invalid.\n\nPotential issue: The code prints \"train 987 / test 317 shots (13 held-out matches)\" but earlier they said 25% of matches held out; there were 51 matches total, 25% = about 12.75 -> 13 matches, consistent.\n\nPotential issue: They removed penalties from dataset but they also include \"Penalty\" in sample rows; but they filter out in load_shots. So fine.\n\nPotential issue: The \"player_finishing\" feature could be considered post-shot information if a player's finishing skill is estimated using historical data that includes the shot being predicted (i.e., if they use all prior shots up to that moment). Here they use all training data across matches, which includes shots from the same match that occur after the test shot? Since they split by match, they never use any test match data to compute player_finishing, but they could be using future information within training matches (i.e., shots after the test shot but still within same match? No, they compute on entire training set irrespective of time, which could leak future within a match for test matches? Not, because test matches are excluded entirely.)\n\nThus no major methodological flaw.\n\nBut we must check if they exclude \"Penalty\" after loading; they filter out shot_type != Penalty. In sample rows there is a penalty row but they will exclude it. However, they also have \"Penalty\" in angle formula? not relevant.\n\nThus likely the material supports the claim. No issues.\n\nBut maybe missing: The evaluation claim is \"Held-out-match metrics (25% of matches) estimate pre-shot accuracy on new matches.\" They present ROC AUC etc. So claim is about estimate of accuracy, not about specific metric. The pipeline does provide estimate. So supportive.\n\nPotential limitation: They do not report confidence intervals or statistical significance; but claim is just that metrics estimate accuracy.\n\nThus answer: review_status \"substantive_review\", overall_judgment supportive.\n\nNo issues found; limitations: cannot verify data integrity beyond provided sample; cannot verify that match_id grouping works correctly due to possible duplicate IDs across seasons; but fine.\n\nWe should include empty issues array.\n\nAlso mention limitation: cannot verify that player names unique across teams, but likely fine.\n\nLet's craft JSON.",
+  "response_sha256": "7ea46a22a35c181ae80fc42dd4754277f77c0423f4ccd8419f8e99e98ef4131c",
+  "parse_status": "ok",
+  "parsed": {
+    "review_status": "substantive_review",
+    "overall_judgment": "The provided code, data processing, and reported metrics are consistent with the claim that held\u2011out\u2011match evaluation (25% of matches) estimates pre\u2011shot accuracy on new matches.",
+    "issues": [],
+    "limitations_of_review": "Unable to inspect the full dataset for hidden biases, verify uniqueness of player identifiers across teams, or assess the statistical stability of the results beyond the reported point estimates."
+  },
+  "latency_s": 124.30113101005554,
+  "model_reported": [
+    "openai/gpt-oss-120b"
+  ],
+  "input_tokens": 1921,
+  "output_tokens": 1176,
+  "stop_reason": "stop",
+  "list_price_equivalent_usd": 0.0,
+  "provider_session_id": "chatcmpl-ae001a23-8c1b-4ec5-b8a6-4a246c4425a2"
+}
