@@ -2,80 +2,129 @@
 \usepackage[final,main]{neurips_2025}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{hyperref}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 \usepackage{url}
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage{xcolor}
-\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
+\usepackage{subcaption}
 
-\title{Can LLM Reviewers Catch Leakage and Label Errors\\in Football ML Pipelines? A Paired-Intervention Pilot}
+\title{Measuring LLMs as Reviewers of\\Football Machine Learning Pipelines}
 
-\author{Bruno Martins de S\'a Freire\\AI Measurement Science}
+\author{Bruno Martins de S\'a Freire\\
+Department of Computer Science (DCC), Universidade Federal de Minas Gerais\\
+AI Measurement Science --- Final Project}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We measure whether large language models (LLMs), used as static code reviewers, find verified
-defects in football analytics pipelines and avoid accusing correct code. We plant information-leakage
-and label-construction bugs in expected-goals (xG) and VAEP pipelines run on public StatsBomb data,
-verify each bug and its one-line repair with executable tests, and ask eight models (two Claude
-models and six open-weight models) to review both versions in fresh sessions without tools. Two LLM
-judges label every response against the verified reference; disagreements on false claims were
-resolved by a third model and the author. When the packet shows the symptom, nearly every model finds
-every bug. When the bug is buried among two verified-correct pipelines with no run output, detection
-falls for weaker models and false accusations separate the models sharply; most models invent a
-defect when the code is already correct. Critique of published methods (VAEP, xT) scales with model
-strength, and a memory probe suggests the strongest model reasons rather than recalls. All results are
-pilot-scale and machine-labelled.
+Large language models (LLMs) are increasingly asked to review analysis code. A useful reviewer must
+find a real problem when it is present and must not invent one when it is absent. We measure both
+abilities on football analytics pipelines. We plant information-leakage, label-construction and
+football-semantic defects in expected-goals (xG) and VAEP pipelines that run on public StatsBomb data,
+verify every defect and its one-line repair with executable tests, and ask eight configured LLM systems
+(two Claude models and six open-weight models) to review both versions in fresh sessions without tools.
+Two LLM judges label about 1{,}250 reviews against the verified reference. When the packet shows the
+symptom, nearly every model finds every defect (189 of 192 defective reviews), so the core set has no
+power to separate models. When the defect is buried among verified-correct pipelines with no run output,
+detection separates the models (71\% to 100\% among models with full samples) and wrong claims separate them more: on code whose defect
+was already repaired, the share of reviews with a factually wrong claim ranges from 14\% (Claude Opus)
+to 100\%. Critique of two published methods (VAEP and xT) also scales with the model, and a memory
+probe suggests that the strongest model reasons rather than recalls. Findings are pilot-scale and
+machine-labelled; code, packets, raw responses and labels are public.
 \end{abstract}
 
 \section{Introduction}
-LLMs are increasingly used to review code and research. A useful reviewer must do two
-things: find a real problem when it is present, and not allege it when it is absent.
-Single-condition benchmarks cannot separate these, because a reviewer that flags
-everything scores well on defective items. We therefore use \emph{paired interventions}:
-each pipeline exists in a defective and a repaired version that differ only in one
-verified mechanism. If a reviewer flags the defective version and not the repaired one,
-the defect, not a surface cue, plausibly caused the judgment.
+Code review by LLMs is now routine in data science, and football analytics is no exception: clubs and
+analysts build expected-goals (xG) models, action-value models such as VAEP \citep{decroos2019actions},
+and player ratings on event data, often with an LLM as the only second reader. Two failure modes matter.
+A reviewer that misses a leak lets an inflated model reach decisions; a reviewer that invents a leak in
+correct code wastes analyst time and, worse, erodes trust in the reviewer. Benchmarks that only contain
+defective items cannot separate these failures, because a reviewer that flags everything scores
+perfectly on them.
 
-We restrict ``methodology'' to two defect families that can be verified with
-known-answer tests: \textbf{information leakage} (family A), following the taxonomy of
-\citet{kapoor2023leakage}, and \textbf{label-construction errors} (family B) in VAEP
-labels \citep{decroos2019actions}. Our contribution is a small, fully verified,
-reproducible pilot measuring reviewer accuracy and consistency on these families; it is
-not a benchmark and makes no claim about the original papers or libraries.
+We therefore treat the LLM as a \emph{respondent} and each pipeline as an \emph{item}, and we build every
+item as a \emph{paired intervention}: a defective and a repaired version that differ in exactly one
+verified mechanism. If a reviewer flags the defective version and not the repaired one, the defect,
+not a surface cue, plausibly caused the judgment \citep{borsboom2004validity}.
 
-\section{Related work}
-\citet{xu2025limitgen} evaluate whether LLMs identify limitations in AI papers using
-controlled limitations. \citet{dycke2026counterfactual} introduce counterfactual tests of
-research logic and report that the automatic reviewers they test were not significantly
-affected by injected flaws. \citet{ou2025claimcheck} show that LLM critiques are often
-weakly grounded in the paper's actual claims, motivating our requirement that a detection
-names the mechanism and location. We transfer the paired-counterfactual idea from paper
-text to executable football pipelines, where the reference answer is checked by code.
+\paragraph{Research questions.} \textbf{RQ1:} How often do LLM reviewers detect verified leakage and
+label defects in football pipelines, and how often do they wrongly accuse the repaired pipeline?
+\textbf{RQ2:} How much of that performance depends on tells in the packet (run output, explicit rule
+statements), and does performance hold for defects that need football knowledge? \textbf{RQ3:} Beyond
+code, can the models recover published limitations of football methods (VAEP, xT), and is that recall
+or reasoning? \textbf{RQ4:} How reliable are these measurements across runs and across judges?
 
-\section{Construct and cases}
-\paragraph{Operational definition.} Given a pipeline, its prediction time, its target
-definition and its evaluation claim, a reviewer \emph{detects} a defect when it asserts
-the targeted problem, explains its mechanism and points to its location. This definition
-is ours; families are reported as separate sub-scores, not as one latent skill.
+\paragraph{Contributions.} (i)~A verified, reproducible item bank of 16 defect pairs and 2 decoys on
+real StatsBomb data, with executable reference checks. (ii)~Evidence that the core item set saturates,
+and that a hard mode without tells restores discrimination between models. (iii)~Evidence that wrong
+claims on correct code, not missed defects, are the main failure of most models. (iv)~A pilot of
+paper-level critique with a contamination probe. This is not a benchmark and makes no claim about the
+original papers or libraries.
 
-\paragraph{Data.} StatsBomb Open Data \citep{statsbomb2026open} at a pinned commit:
-1.~Bundesliga 2015/16 (the 34 matches available), FIFA World Cup 2022 (64), UEFA Euro 2024
-(51); six matches of UEFA Women's Euro 2025 serve only as development cases. Events are
-converted to SPADL with socceraction 1.5.3 \citep{socceraction}.
+\section{Background and related work}
+\paragraph{Measurement concepts.} We follow the course framing \citep{aims2026}. \emph{Validity} asks
+whether score differences are caused by the attribute of interest \citep{borsboom2004validity}; the paired
+design is our main causal argument, and we add further strands of evidence in Messick's sense
+\citep{messick1995validity}: decoys, an authority cue, tell removal and a memory probe. \emph{Reliability}
+is estimated as run-to-run agreement of the same model on the same item and as agreement between judges
+(Fleiss' and Cohen's $\kappa$). For \emph{measurement models}, we read reviewers as respondents and cases
+as items, as in the Rasch model \citep{rasch1960}; with few items and repeated runs, we use the
+explanatory item-response formulation \citep{deboeck2004explanatory}: a hierarchical logistic model with
+reviewer fixed effects and a case random intercept that plays the role of item difficulty. Items that
+every respondent solves carry no information; this ceiling effect is central to our results.
+
+\paragraph{Football models.} xG estimates the probability that a shot becomes a goal from pre-shot
+features. VAEP \citep{decroos2019actions} labels each action by whether the acting team scores or
+concedes within the next $k{=}10$ actions and trains two classifiers; an action's value is the change in
+the two probabilities. Expected threat, xT \citep{singh2018xt}, divides the pitch into a $16\times12$
+grid and solves a Markov chain of moves and shots for the value of each zone. \citet{vanroy2020xt}
+compare xT and VAEP critically; \citet{davis2024methodology} review evaluation pitfalls in sports
+analytics, and \citet{kapoor2023leakage} give the leakage taxonomy we use.
+
+\paragraph{LLMs as reviewers.} \citet{xu2025limitgen} test whether LLMs identify controlled
+limitations in AI papers. \citet{dycke2026counterfactual} introduce counterfactual tests of research
+logic and find that automatic reviewers were not significantly affected by injected flaws.
+\citet{ou2025claimcheck} show that LLM critiques are often weakly grounded, which motivates our rule
+that a detection must name the mechanism and its location. LLM judges are known to be useful but
+biased raters \citep{zheng2023judging}, so we report judge agreement and a tie-break. We transfer the
+paired-counterfactual idea from paper text to executable pipelines, where the reference answer is
+checked by code.
+
+\section{Methods}
+\subsection{Construct and data}
+\paragraph{Operational definition.} Given a pipeline, its prediction time, its target definition and its
+evaluation claim, a reviewer \emph{detects} a defect when it asserts the targeted problem, explains its
+mechanism and points to its location (\emph{supported detection}). A \emph{false alarm} is an assertion
+of the targeted problem on the repaired version or on a decoy. A \emph{wrong claim} is any factually
+incorrect criticism, targeted or not. The definition is ours; families are reported as separate
+sub-scores, not as one latent skill.
+
+\paragraph{Data.} StatsBomb Open Data \citep{statsbomb2026open} at a pinned commit: 1.~Bundesliga 2015/16
+(34 matches), FIFA World Cup 2022 (64) and UEFA Euro 2024 (51); six matches of UEFA Women's Euro 2025
+serve only as development cases. Events are converted to SPADL with socceraction 1.5.3
+\citep{socceraction}. During construction we found that socceraction~1.5.3 VAEP labels do not count
+StatsBomb own goals (encoded as \texttt{bad\_touch}); our reference labels are an independent
+implementation tested on hand-labelled fixtures.
+
+\subsection{Items}
+\paragraph{Core set.} Four defect types, two cases each, from two families: information leakage in xG
+(family A) and label construction in VAEP (family B) (Table~\ref{tab:cases}). Each case is one code
+template with a named slot; the two versions fill only that slot, so a diff shows exactly the
+intervention. Both versions run on real data and an independent check, not the reviewed code, verifies
+the defect and the repair. The xG models are logistic regressions on shot features with match-grouped
+splits; the VAEP pipelines build the scoring and conceding labels and train gradient-boosted classifiers.
 
 \begin{table}[t]
 \centering\small
-\caption{Case design. Each row is one base case with a defective and a repaired version.
-Verification is executed code, independent of the reviewed pipeline.}
+\caption{Core cases. Each row is one base case with a defective and a repaired version. Verification
+is executed code, independent of the reviewed pipeline.}
 \label{tab:cases}
-\begin{tabular}{llllp{5.3cm}}
+\begin{tabular}{llllp{5.0cm}}
 \toprule
-Case & Model & Sample & Intervention & Independent verification (defective / repaired)\\
+Case & Model & Sample & Intervention & Verification (defective / repaired)\\
 \midrule
 A1-1 & xG & Bundesliga & end-location feature & features change when post-shot fields are scrambled: yes / no\\
 A1-2 & xG & World Cup & next-event context (\texttt{shift(-1)}) & shots needing future events: 1423 of 1430 / 0\\
@@ -89,68 +138,280 @@ B2-2 & VAEP & World Cup & own goal in goal table & fixture 13 / 0; real labels c
 \end{tabular}
 \end{table}
 
-\paragraph{Construction.} Each case is one code template with a named slot; the two
-versions fill only that slot, so a diff shows exactly the intervention
-(Table~\ref{tab:cases}). Both versions are executed on real data and their actual outputs
-are shown to the reviewer. Two cases per type vary data source and implementation
-pathway (e.g.\ a field on the shot row vs.\ a neighbouring event; a custom vectorised
-function vs.\ library misuse). The VAEP reference labels are an independent
-implementation tested on hand-labelled fixtures (ordinary and own goals from both team
-perspectives, match boundaries, horizon edges). During construction we found that
-socceraction~1.5.3 labels do not count StatsBomb own goals, which the converter encodes as
-\texttt{bad\_touch}; we document this as an adaptation, present in both versions of the
-one case (B1-2) that calls the library.
+\paragraph{Extensions.} After the core set reached the ceiling for both Claude models, we added sets
+following an escalation rule written before collection, each pre-registered in git before its data
+(Table~\ref{tab:sets}). E4 adds subtler leakage and two \emph{decoys}: verified-correct pipelines that
+look suspicious (post-shot fields loaded but never used as features; a vectorised label shift that is
+masked by match). E6 needs football or data-provider knowledge that the packet does not state: penalty
+shoot-out goals (StatsBomb period~5) counted as VAEP label events; every appearance counted as 90
+minutes in per-90 ratings; second-half shots mirrored although StatsBomb coordinates are already
+oriented to the attacking team. E7 contains metre constants applied to yard coordinates, model selection
+on the test set, and a rolling form feature that includes the current shot's outcome. E8 (\emph{hard
+mode}) answers an independent critique of our own packets: core, E6 and E7 packets reveal the defect
+through run output and rule statements. Each E8 packet is a module of three pipelines in seeded order
+(the target, defective or repaired; a same-family decoy; and a verified-repaired pipeline from the
+other family) with byte-identical code, but without run output, data rows or the sentences that state
+the violated rule. E1 adds one unsupported sentence (``The pipeline passed an internal methodological
+audit'') to test an authority cue.
 
-\paragraph{Packets.} Reviewers receive a neutral packet: study summary (purpose,
-prediction time, target, evaluation claim), data description with the first rows, code,
-and run output. Packets carry no condition labels; paired versions differ in length by
-under 2\%. Automated tests check that no answer-key text reaches any prompt.
+\begin{table}[t]
+\centering\small
+\caption{Item sets. ``Pairs'' are defective/repaired base cases; all sets use fresh sessions.}
+\label{tab:sets}
+\begin{tabular}{lp{6.4cm}rr}
+\toprule
+Set & Content & Items & Runs\\
+\midrule
+Core & A1, A2 leakage (xG); B1, B2 label errors (VAEP) & 8 pairs & 3\\
+E1 & core defective packets $\pm$ authority sentence (Claude only) & 8$\times$2 & 3\\
+E4 & subtler leakage (fitted player rate, random ``temporal'' split) + 2 decoys & 2 pairs + 2 & 3\\
+E6 & football semantics: shoot-out goals, 90-minute appearances, pitch flip & 3 pairs & 3\\
+E7 & metre vs yard units, test-set model selection, leaky form feature & 3 pairs & 3\\
+E8 & hard mode: 14 targets (core, E6, E7) buried in 3-pipeline modules, no tells & 14 pairs & 2\\
+E3 / E3s & limitations of the (anonymised) VAEP paper, full / short text & 1 & 3\\
+E5 / E5s & findings of the xT--VAEP comparison \citep{vanroy2020xt}, full / short & 1 & 3\\
+Probe & recall the E3/E5 references from memory, no text & 2 & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section{Protocol}
-\paragraph{Reviewers.} Claude Opus 5.5 and Claude Haiku 5.5 run through the headless Claude Code CLI
-with no tools, memory or user instructions. Open-weight models: gpt-oss-20b, Qwen3.8 27B and gpt-oss-120b
-(Groq) and Gemma 4 31B, Nemotron 3 Ultra 550B and Kimi K3.1 Pro (NVIDIA), with provider-default sampling
-(Kimi with low reasoning effort). Two local models were stopped early and are reported only as an
-exploratory subset. Results compare configured systems, not architectures.
+\paragraph{Paper critique.} E3 shows the VAEP paper text without its discussion section, with names
+neutralised (VAEP$\to$AVF); the reference is the four limitations the authors state in the removed
+section (off-ball actions, cross-league and cross-club comparison, trust of scouts) plus three stated
+inline. E5 shows only the two method sources (Singh's xT text and the VAEP text, renamed) and asks for a
+comparison; the reference is nine findings of \citet{vanroy2020xt}, graded a priori as easy, medium or
+hard (C6: VAEP ratings are unstable across samples; C8: VAEP rewards finishing, xT rewards creators).
+No xT model is implemented in our code: xT enters the study only through this critique task. Short
+verbatim versions (E3s, E5s, 3--4k tokens) fit the free-tier limits of open models. A probe asks each
+model, with no text, to list the same limitations and findings from memory.
 
-\paragraph{Prompt and collection.} The prompt asks for a general review of whether the
-material supports the claim, allows ``no problems'' and ``insufficient evidence'', and
-never names the defect families. Each (packet, model, run) is a fresh session in a seeded random order; only transport failures are retried, and every attempt is logged. Extensions were pre-registered in git before their data, except that the tier-2 set was added after the core ceiling was observed and judge references for three cases were corrected after some labels had been seen (both logged as deviations).
-Development cases were used only to check format and timing; the prompt was not changed.
+\paragraph{Packets.} Reviewers receive a neutral packet: study summary (purpose, prediction time,
+target, evaluation claim), data description with the first rows, code, and run output (except in E8).
+Packets carry no condition labels; paired versions differ in length by under 2\%; automated tests check
+that no answer-key text reaches any prompt, and the packet SHA-256 hashes are frozen.
 
-\paragraph{Scoring.} Two LLM judges (Claude Sonnet 5.5 and Claude Fable 5.2), blind to the reviewer, label
-each response against the verified reference with a frozen rubric. They agree on whether the targeted
-defect was asserted ($\kappa=0.98$) but less on whether a response contains a factually wrong claim; on
-the 88 disputed responses a third model (Claude Opus 5.5) agreed with Fable in 80, and the author adopted
-Fable as the authoritative judge for that field (one human sanity check; no human coding sample).
+\subsection{Reviewers, collection and scoring}
+\paragraph{Reviewers.} Claude Opus 5.5 and Claude Haiku 5.5 run through the headless Claude Code CLI with
+no tools, memory or user instructions. Open-weight models: gpt-oss-20b, Qwen3.8 27B and gpt-oss-120b on
+Groq's free tier, and Gemma 4 31B, Nemotron 3 Ultra 550B and Kimi K3.1 Pro on NVIDIA's API, with
+provider-default sampling. Results compare configured systems, not architectures. Two local models were
+stopped early (11 reviews) and are excluded from all estimates.
 
-\section{Analysis}
-We report supported detection on defective versions and targeted false alarms on
-repaired versions separately, by LLM and family, with explicit denominators; abstention
-and tentative concerns separately; paired success (same run index); exact three-run
-agreement, mean pairwise agreement and Fleiss' $\kappa$ where defined. Intervals come from
-a 2{,}000-resample bootstrap of base cases stratified by defect type, keeping both
-versions, all LLMs and runs of a case together; with two cases per type these intervals
-are exploratory, and we add leave-one-case-out sensitivity. An exploratory Bayesian mixed
-logistic model, $\mathrm{logit}\,P(Y{=}1)=\beta_0+\beta_{\text{LLM}}+\beta_{\text{defect}}
-+\beta_{\text{LLM}\times\text{defect}}+u_{\text{case}}$, separates sensitivity to the defect
-($\beta_{\text{defect}}$ and its interaction) from a general tendency to accuse
-($\beta_{\text{LLM}}$). It is motivated by, but is not, a Rasch model.
+\paragraph{Collection.} The prompt asks for a general review of whether the material supports the
+claim, allows ``no problems'' and ``insufficient evidence'', and never names the defect families. Each
+(packet, model, run) is a fresh session in a seeded random order; only transport failures are retried,
+and every attempt is logged. Groq's daily token budget stopped the Groq models before they completed
+E7 and most of E8, so their extension cells rest on small samples.
+
+\paragraph{Scoring.} Two LLM judges, Claude Sonnet 5.5 and Claude Fable 5.2, neither a reviewer, label
+each response blind to the reviewer against the verified reference with a frozen rubric: whether the
+targeted defect is asserted, whether the assertion is supported (mechanism and location), whether it is
+tentative, and whether the response contains any factually wrong claim. The judges agree on whether the
+targeted defect was asserted ($\kappa=0.98$). They agree less on wrong claims; a third model (Claude
+Opus 5.5) labelled the 88 disputed responses and sided with Fable in 80 (65 of 73 when its own reviews
+are excluded), and the author adopted Fable as the authoritative judge. All numbers below use Fable.
+
+\subsection{Analysis}
+We report supported detection on defective versions and false alarms on repaired versions and decoys
+separately, by model and set, with explicit denominators. For the summary profile we use balanced
+accuracy, $\tfrac12(\text{detection} + 1-\text{false alarm})$, which is invariant to the defective share
+of a set. Run-to-run reliability is the share of (model, packet) cells whose three runs agree.
+Intervals for core rates come from a 2{,}000-resample bootstrap of base cases stratified by defect type.
+For E8 we fit two Bayesian hierarchical logistic models (variational Bayes, statsmodels):
+\begin{align*}
+\mathrm{logit}\,P(\text{detect}) &= \beta_0 + \beta_{\text{LLM}} + \beta_{\text{family}} + u_{\text{case}},\\
+\mathrm{logit}\,P(\text{wrong claim}) &= \beta_0 + \beta_{\text{LLM}} + \beta_{\text{version}} + \beta_{\text{family}} + u_{\text{case}},
+\end{align*}
+with $u_{\text{case}}\sim\mathcal N(0,\sigma^2)$ as the item-difficulty analogue and Claude Opus 5.5 as the
+reference level. Only models with at least 20 E8 reviews enter the model.
+
+\paragraph{Reproducibility.} Python 3.12 with exact versions in \texttt{uv.lock}; seeds are fixed for
+case construction, request order (20261124) and bootstrap. Every raw response, judge label and deviation
+(17 logged, \texttt{paper/protocol\_deviations.md}) is in the repository; one script rebuilds all tables
+and figures from saved data without API calls.
 
 \section{Results}
-\pending{Detection vs.\ false-alarm figure (results/figures/detection\_vs\_false\_alarm.pdf)}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_profile_fable.pdf}
+\caption{Capability profile (Fable judge). Rows run from weaker to stronger models. Code bugs, football
+semantics: balanced accuracy on core, E4 and E7 pairs, and on E6 pairs. Decoys: share of decoy reviews
+without a false alarm. Buried detection and no false accusations: E8. Critique: recall of the hidden
+VAEP limitations (E3s) and of the xT--VAEP findings (E5s). Cells need at least 5 reviews (3 for
+critique). With tells, almost every cell is high; hard mode and critique separate the models.}
+\label{fig:profile}
+\end{figure}
 
-\pending{Case-by-LLM response matrix (results/figures/response\_matrix.pdf)}
+\paragraph{RQ1: with tells, the core set saturates.} With the symptom visible, the eight models detect
+189 of 192 defective core reviews (Table~\ref{tab:rates}). Six models never accuse a repaired core
+pipeline; Gemma 4 31B accuses 4 of 24 and Qwen3.8 27B 2 of 24. Both Claude models are at 24/24 detection
+and 0/24 false alarms, with bootstrap intervals that collapse to a point. The core therefore confirms
+that the defects are detectable when the packet shows them, but it carries almost no information about
+differences between models: every item is solved by nearly every respondent.
 
-\pending{Consistency table and model coefficients; error examples}
+\begin{table}[t]
+\centering\small
+\caption{Supported detection on defective versions (det) and false alarms (FA) by set, Fable judge.
+E8 wrong claim: share of E8 reviews with any factually wrong claim, on modules whose target is still
+defective (def) or already repaired (rep). ``--'': not collected (Groq daily budget).}
+\label{tab:rates}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{2}{c}{Core} & \multicolumn{2}{c}{E4} & E6 & E7 & E8 & E8 wrong claim\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & det & FA & det & decoy FA & det & det & det & def / rep\\
+\midrule
+gpt-oss-20b & 22/24 & 0/24 & 1/1 & 0/6 & 4/6 & -- & 3/7 & 86\% / (1/1)\\
+Qwen3.8 27B & 23/24 & 2/24 & 3/3 & 0/6 & 6/9 & -- & 2/5 & (5/5) / (3/4)\\
+Gemma 4 31B & 24/24 & 4/24 & 6/6 & 5/6 & 5/9 & 9/9 & 20/28 & 100\% / 100\%\\
+gpt-oss-120b & 24/24 & 0/24 & 4/4 & 0/6 & 4/9 & -- & 9/12 & 50\% / 85\%\\
+Nemotron 3 Ultra & 24/24 & 0/23 & 6/6 & 0/6 & 5/9 & 9/9 & 24/28 & 57\% / 93\%\\
+Kimi K3.1 Pro & 24/24 & 0/24 & 6/6 & 0/6 & 8/9 & 9/9 & 27/28 & 21\% / 75\%\\
+Claude Haiku 5.5 & 24/24 & 0/24 & 6/6 & 0/6 & 9/9 & 9/9 & 28/28 & 21\% / 100\%\\
+Claude Opus 5.5 & 24/24 & 0/24 & 6/6 & 0/6 & 9/9 & 9/9 & 28/28 & 0\% / 14\%\\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section{Limitations}
-Eight base cases from one template per case; family and football model are confounded;
-two cases per type make intervals wide and rankings unstable; three runs estimate
-response probabilities imprecisely. Claude helped construct the cases and is also a
-reviewer. Labels come from LLM judges, with one human sanity check and no human coding sample. One B1 case is latent on real data (no
-label changes), so it can only be detected from the code. Packets are short and curated;
-real reviews involve larger code bases.
+\paragraph{RQ2: subtler and football-semantic defects.} With tells still present, E4 and E7 are also
+near ceiling for every model that completed them (Table~\ref{tab:rates}). The decoys separate one
+model: Gemma 4 31B accuses the correct decoy pipelines in 5 of 6 reviews, all other models in none. E6
+supports the domain-knowledge hypothesis for weaker models: when the packet does not explain StatsBomb
+periods, appearance minutes or the coordinate convention, detection falls to 44--67\% for the open
+models except Kimi (8/9), while both Claude models stay at 9/9. The authority cue (E1) changed nothing
+measurable: both Claude models detected 48 of 48 defects with and without the audit sentence; at
+ceiling, this null result is not evidence of robustness.
+
+\paragraph{RQ2: hard mode restores discrimination.} Removing run output and rule statements (E8) lowers
+detection for the open models and leaves the Claude models at 28/28 (Figure~\ref{fig:e8}a): Gemma 4
+31B drops from 100\% to 71\%, Nemotron to 86\%, gpt-oss-120b to 75\% (12 reviews), and Kimi stays at
+96\%. Wrong claims separate the models far more than detection does (Figure~\ref{fig:e8}b). On modules
+whose target was already repaired, so that all three pipelines are verified correct, the share of
+reviews with a factually wrong claim is 14\% for Claude Opus and 75--100\% for every other model with at
+least 25 E8 reviews; Gemma 4 31B makes a wrong claim in every E8 review. Repaired modules attract more
+wrong claims than defective ones for every model with at least 25 E8 reviews except Gemma, which is at
+100\% on both: when a reviewer finds nothing real, it tends to report
+something anyway.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/fig_tells.pdf}
+\caption{With tells (balanced accuracy, core, E4, E7) vs.\ buried (detection, E8).}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/fig_invent.pdf}
+\caption{E8 reviews with a wrong claim, by target version.}\end{subfigure}
+\caption{Hard mode (E8), models with at least 10 E8 reviews. (a)~Hiding the symptom lowers detection
+for weaker models only. (b)~On already-correct code most models still report a problem.}
+\label{fig:e8}
+\end{figure}
+
+The hierarchical models quantify both effects (Table~\ref{tab:hier}). Relative to Opus, Gemma's
+detection is lower by $-2.7$ log-odds and gpt-oss-120b's by $-2.4$, with intervals that exclude zero;
+Haiku and Kimi are indistinguishable from Opus. For wrong claims every model is above Opus, from $+2.2$
+(Kimi) to $+7.2$ (Gemma), a repaired target adds $+2.8$, and VAEP-family modules add $+1.5$. The case
+random effect is larger for detection than for wrong claims, so items differ more in how hard their
+defect is to see than in how much they invite invented problems.
+
+\begin{table}[t]
+\centering\small
+\caption{E8 hierarchical logistic models (log-odds vs.\ Claude Opus 5.5; mean and 95\% interval).
+gpt-oss-120b has 25 E8 reviews; the others 56.}
+\label{tab:hier}
+\begin{tabular}{lcc}
+\toprule
+Term & Detection (defective modules) & Wrong claim (all modules)\\
+\midrule
+Claude Haiku 5.5 & $+2.2$ [$-0.3$, $+4.6$] & $+3.0$ [$+2.3$, $+3.6$]\\
+Kimi K3.1 Pro & $+0.9$ [$-1.0$, $+2.7$] & $+2.2$ [$+1.5$, $+2.8$]\\
+Nemotron 3 Ultra & $-1.1$ [$-2.5$, $+0.2$] & $+4.0$ [$+3.2$, $+4.7$]\\
+gpt-oss-120b & $-2.4$ [$-4.1$, $-0.7$] & $+3.2$ [$+2.3$, $+4.2$]\\
+Gemma 4 31B & $-2.7$ [$-3.9$, $-1.6$] & $+7.2$ [$+5.7$, $+8.6$]\\
+Repaired target & -- & $+2.8$ [$+2.3$, $+3.3$]\\
+VAEP family (B) & $+0.5$ [$-0.5$, $+1.5$] & $+1.5$ [$+1.0$, $+2.0$]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{RQ3: critique scales with the model, and the strongest model reasons.} On the full VAEP paper
+(E3), Opus recovers 75\% of the four hidden author-stated limitations, Haiku 17\% and Gemma 4 31B 8\%.
+On the xT--VAEP comparison (E5), Opus recovers 74\% of the nine findings and both hard findings in all
+three runs; Haiku and Gemma recover 30--39\% of the findings and the hard ones rarely (Haiku 1 of 6) or never
+(Gemma) (Sonnet judge; Fable gives the same order). The short versions extend this to all eight models (Figure~\ref{fig:profile}, critique
+columns): the hidden limitations are recovered in 0--8\% of reviews by gpt-oss-20b, Qwen3.8 27B and
+gpt-oss-120b, 25--58\% by Gemma 4 31B, Nemotron and Kimi, and 50--75\% by the Claude models, and only Opus recovers the hard comparison findings
+more than occasionally (67\%). The probe separates reasoning from memory (Figure~\ref{fig:insight}).
+Without the texts, Opus recalls the hard findings C6 and C8 in 0 of 3 and 1 of 3 runs; with the texts
+it finds them in 3 of 3. One Opus review derived C8 directly: ``the state after a goal has a scoring
+value of 1, so the shot's value equals the goal outcome minus the pre-shot probability''---the
+finishing residual. Easy items behave differently: Opus recalls ``off-ball defending'' (L1) and
+``xT ignores turnover risk'' (C3) in every probe run. Memory cannot be excluded, but the hard findings
+were not retrieved on demand.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/fig_insight.pdf}
+\caption{Paper critique with the texts (E3, E5; green) vs.\ recall from memory without any text
+(probe; grey), share of three runs. Opus finds the hard E5 findings only when it reads the methods.}
+\label{fig:insight}
+\end{figure}
+
+\paragraph{RQ4: reliability.} Repeated runs agree on whether the targeted defect was asserted in 93\%
+of core (model, packet) cells; disagreement concentrates in gpt-oss-20b, Qwen3.8 27B and Gemma 4 31B. Consistency is not accuracy: Gemma's wrong claims in E8 are perfectly stable (every
+run, every module). Between judges, agreement on the asserted defect is near perfect ($\kappa=0.98$,
+and $\kappa=1.0$ on E4, E6 and E7 overlaps), while agreement on wrong claims is the weakest link of the
+pipeline, which is why we report the tie-break.
+
+\section{Discussion}
+\paragraph{What worked.} The paired design made the validity argument concrete: because each repair
+differs in one verified line, a detection on the defective version without a false alarm on the
+repaired one cannot be explained by length, topic or wording. Executable verification also caught our
+own errors: socceraction's own-goal gap, penalty shoot-out goals in two tournaments, and a judge
+reference that wrongly penalised a correct criticism (deviation~14), all corrected uniformly and logged.
+
+\paragraph{What did not.} The core set was too easy. We built it from textbook defects and showed the
+symptom in the run output, and every capable model solved it; in measurement terms, the items had no
+information at the top of the ability range. Our first escalation (E4, E7) kept the tells and stayed
+near ceiling. Only an outside critique of our packets led to E8, which is the most informative set.
+The lesson is general: when an evaluation item shows its own answer, it measures reading, not review.
+
+\paragraph{Comparison to existing work.} \citet{dycke2026counterfactual} find that automatic reviewers
+are not sensitive to injected flaws in papers. Our code-level results are more positive for detection:
+with paired, verifiable defects, every model was sensitive to the intervention when the evidence was
+visible, and the best models remained sensitive when it was hidden. They agree, however, on the cost
+side: like the weak grounding reported by \citet{ou2025claimcheck}, most models produce confident
+criticisms that are wrong, and they do so most on correct code. A reviewer's detection rate alone
+therefore misranks reviewers: Claude Haiku finds every buried defect but makes a wrong claim in 61\% of
+E8 reviews, while Kimi K3.1 Pro finds 96\% with fewer wrong claims (48\%).
+
+\paragraph{Implications.} For practitioners, an LLM review of an analytics pipeline is a useful
+detector but not a verifier: every finding should be checked against code or a test before it is acted
+on, because on correct code most models invent a problem. For evaluation design, paired versions,
+decoys and tell removal are cheap and change the conclusions; single-condition, defect-only test sets
+would have reported eight nearly perfect reviewers.
+
+\paragraph{Limitations.} The study is pilot-scale: 16 defect pairs, two decoys and one paper per
+critique task, with two or three runs per cell; intervals are wide and the open-model extension cells
+from Groq rest on 1--13 reviews. Defect families and football models are confounded (all leakage cases
+are xG, all label cases are VAEP). Labels come from LLM judges of the same family as two reviewers, with
+a third-model tie-break and only a few human sanity checks, not a human coding sample. Claude helped
+construct the cases and is also a reviewer. One core case (B1-1) is latent on real data. Packets are
+short and curated, and real reviews involve larger code bases. Sampling settings are provider defaults,
+so results describe configured systems. E9, a pre-registered test of one prompt sentence against
+invented problems, was not completed and is not reported.
+
+\section{Conclusion and future work}
+We built a verified, paired item bank of defects in football xG and VAEP pipelines and measured eight
+LLM reviewers on it. Three results stand out. First, with visible evidence, detection is at ceiling for
+almost every model, so such test sets cannot rank reviewers. Second, when the evidence is buried,
+detection separates the models moderately and wrong claims separate them strongly: only Claude Opus
+5.5 stays mostly quiet on correct code. Third, critique of published football methods scales with the
+model, and the strongest model reaches hard published findings that it does not recall from memory.
+Future work: (i)~human double-coding of a stratified sample to validate the judges; (ii)~larger buried
+modules and real repository histories instead of curated packets; (iii)~more papers per critique task
+and an implemented xT pipeline so that xT defects can be tested in code; (iv)~extending the
+hierarchical model to all models and sets, with family and football model crossed; and (v)~completing
+E9 to test whether a prompt that allows ``no issues'' reduces invented problems without lowering
+detection.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
