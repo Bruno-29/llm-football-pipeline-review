@@ -33,15 +33,17 @@ INK, MUTED, GRID = "#1d1d1b", "#5f5f5a", "#dcdcd6"
 C_DET, C_FA = "#2a78d6", "#eb6834"
 JUDGES = {"sonnet": "", "fable": "__claude-fable-5-2"}
 
-plt.rcParams.update({"font.family": "Arial", "font.size": 11, "svg.fonttype": "none", "pdf.fonttype": 42})
+plt.rcParams.update({"font.family": "Arial", "font.size": 11, "svg.fonttype": "none", "pdf.fonttype": 42,
+                     "svg.hashsalt": "football-review"})  # fixed SVG ids: reruns give identical files
 PAPER_FIGS = REPO_ROOT / "paper" / "figures"
 
 
 def save(fig, name: str) -> None:
     """Write one figure as poster SVG and paper PDF, so poster and paper never diverge."""
-    fig.savefig(OUT / f"{name}.svg")
+    # no build dates in the files, so a rerun on the same data gives byte-identical figures
+    fig.savefig(OUT / f"{name}.svg", metadata={"Date": None})
     PAPER_FIGS.mkdir(parents=True, exist_ok=True)
-    fig.savefig(PAPER_FIGS / f"{name}.pdf")
+    fig.savefig(PAPER_FIGS / f"{name}.pdf", metadata={"CreationDate": None})
 
 
 def load(role: str, judge: str = "sonnet") -> pd.DataFrame | None:
