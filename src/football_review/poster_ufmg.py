@@ -1,4 +1,4 @@
-"""A0 poster in the UFMG/PPGCC course template style (navy header, white logo box, serif section
+"""60x90 cm poster (designed on an 841 x 1261.5 mm canvas, zoomed to 600 x 900 mm) in the UFMG/PPGCC course template style (navy header, white logo box, serif section
 titles, navy-bordered boxes, two columns + bottom row). Same content and figures as poster.py.
 
     python -m football_review.poster_ufmg
@@ -15,11 +15,12 @@ from football_review.data import REPO_ROOT
 from football_review.poster import CHROME, OUT, svg
 
 CSS = """
-@page { size: 841mm 1189mm; margin: 0; }
+@page { size: 600mm 900mm; margin: 0; }
+html, body { width:600mm; height:900mm; overflow:hidden; }
 :root { --navy:#1f3a5f; --ink:#1d1d1b; --muted:#55554f; --line:#c9d3df; --tint:#e8eef6; --blue:#2a78d6; --orange:#eb6834; --green:#1baf7a; }
 * { box-sizing:border-box; }
 html, body { margin:0; background:#fff; color:var(--ink); font-family:"Helvetica Neue", Arial, sans-serif; }
-.page { width:841mm; height:1189mm; padding:13mm 14mm 10mm; display:flex; flex-direction:column; gap:7mm; overflow:hidden; }
+.page { zoom:0.713436; width:841mm; height:1261.5mm; padding:13mm 14mm 10mm; display:flex; flex-direction:column; gap:7mm; overflow:hidden; }
 header { background:var(--navy); border-radius:6mm; padding:9mm 12mm; display:grid; grid-template-columns: 118mm 1fr 118mm; align-items:center; gap:10mm; }
 .logo-l svg { width:100%; height:auto; display:block; }
 header .ttl { text-align:center; color:#fff; }
@@ -50,7 +51,7 @@ li { margin-bottom:1.6mm; }
 .steps li::before { counter-increment:s; content:counter(s) "."; position:absolute; left:0; font-weight:800; color:var(--navy); }
 .fig { width:100%; height:auto; display:block; }
 .fig.hero { max-height:330mm; }
-.fig.ins { max-height:175mm; }
+.fig.ins { max-height:235mm; }
 .cap { font-size:16pt; color:var(--muted); margin:1mm 0 2mm; text-align:left; }
 .findings { display:grid; grid-template-columns: repeat(3, 1fr); gap:6mm; margin-top:2mm; }
 .findings2 { display:grid; grid-template-columns: 1fr 1fr; gap:7mm; margin-top:3mm; }
