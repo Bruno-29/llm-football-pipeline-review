@@ -111,7 +111,7 @@ results/raw/<set>/  every raw review (JSON), including failed attempts
 results/judge/<set>[__judge]/  every judge label (JSON)
 results/annotations/  judge labels as CSV, one file per set and judge
 results/tables/     paper tables;  results/poster/  poster and its figures
-paper/              main.tex/pdf, references, figures, protocol_deviations.md (17 deviations),
+paper/              main.tex/pdf, references, figures, protocol_deviations.md (18 deviations),
                     extensions_preregistration.md, annotation_rubric.md, source_map.csv
 scripts/            quickstart.sh, refresh_poster.sh, collection helpers
 tests/              protocol, label reference, judge and analysis tests

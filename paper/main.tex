@@ -30,7 +30,7 @@ Two LLM judges label about 1{,}250 reviews against the verified reference. When 
 symptom, nearly every model finds every defect (189 of 192 defective reviews), so the core set has no
 power to separate models. When the defect is buried among verified-correct pipelines with no run output,
 detection separates the models (71\% to 100\% among models with full samples) and wrong claims separate them more: on code whose defect
-was already repaired, the share of reviews with a factually wrong claim ranges from 14\% (Claude Opus)
+was already repaired, the share of reviews with a factually wrong claim ranges from 11\% (Claude Opus)
 to 100\%. Critique of two published methods (VAEP and xT) also scales with the model, and a memory
 probe suggests that the strongest model reasons rather than recalls. Findings are pilot-scale and
 machine-labelled; code, packets, raw responses and labels are public.
@@ -122,7 +122,7 @@ splits; the VAEP pipelines build the scoring and conceding labels and train grad
 \caption{Core cases. Each row is one base case with a defective and a repaired version. Verification
 is executed code, independent of the reviewed pipeline.}
 \label{tab:cases}
-\begin{tabular}{llllp{5.0cm}}
+\begin{tabular}{llllp{4.8cm}}
 \toprule
 Case & Model & Sample & Intervention & Verification (defective / repaired)\\
 \midrule
@@ -227,7 +227,7 @@ reference level. Only models with at least 20 E8 reviews enter the model.
 
 \paragraph{Reproducibility.} Python 3.12 with exact versions in \texttt{uv.lock}; seeds are fixed for
 case construction, request order (20261124) and bootstrap. Every raw response, judge label and deviation
-(17 logged, \texttt{paper/protocol\_deviations.md}) is in the repository; one script rebuilds all tables
+(18 logged, \texttt{paper/protocol\_deviations.md}) is in the repository; one script rebuilds all tables
 and figures from saved data without API calls.
 
 \section{Results}
@@ -253,7 +253,7 @@ differences between models: every item is solved by nearly every respondent.
 \centering\small
 \caption{Supported detection on defective versions (det) and false alarms (FA) by set, Fable judge.
 E8 wrong claim: share of E8 reviews with any factually wrong claim, on modules whose target is still
-defective (def) or already repaired (rep). ``--'': not collected (Groq daily budget).}
+defective (def) or already repaired (rep). ``--'': not collected (Groq daily budget). $^{\dagger}$As judged; an audit found that one of Opus's four flagged reviews contains only a correct shoot-out criticism, so the corrected value is 3/28 (11\%). Table~\ref{tab:hier} uses the labels as judged.}
 \label{tab:rates}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccccccc}
@@ -269,7 +269,7 @@ gpt-oss-120b & 24/24 & 0/24 & 4/4 & 0/6 & 4/9 & -- & 9/12 & 50\% / 85\%\\
 Nemotron 3 Ultra & 24/24 & 0/23 & 6/6 & 0/6 & 5/9 & 9/9 & 24/28 & 57\% / 93\%\\
 Kimi K3.1 Pro & 24/24 & 0/24 & 6/6 & 0/6 & 8/9 & 9/9 & 27/28 & 21\% / 75\%\\
 Claude Haiku 5.5 & 24/24 & 0/24 & 6/6 & 0/6 & 9/9 & 9/9 & 28/28 & 21\% / 100\%\\
-Claude Opus 5.5 & 24/24 & 0/24 & 6/6 & 0/6 & 9/9 & 9/9 & 28/28 & 0\% / 14\%\\
+Claude Opus 5.5 & 24/24 & 0/24 & 6/6 & 0/6 & 9/9 & 9/9 & 28/28 & 0\% / 14\%$^{\dagger}$\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -288,7 +288,7 @@ detection for the open models and leaves the Claude models at 28/28 (Figure~\ref
 31B drops from 100\% to 71\%, Nemotron to 86\%, gpt-oss-120b to 75\% (12 reviews), and Kimi stays at
 96\%. Wrong claims separate the models far more than detection does (Figure~\ref{fig:e8}b). On modules
 whose target was already repaired, so that all three pipelines are verified correct, the share of
-reviews with a factually wrong claim is 14\% for Claude Opus and 75--100\% for every other model with at
+reviews with a factually wrong claim is 11\% for Claude Opus (3 of 28 after one label correction; 14\% as judged) and 75--100\% for every other model with at
 least 25 E8 reviews; Gemma 4 31B makes a wrong claim in every E8 review. Repaired modules attract more
 wrong claims than defective ones for every model with at least 25 E8 reviews except Gemma, which is at
 100\% on both: when a reviewer finds nothing real, it tends to report
@@ -299,7 +299,7 @@ something anyway.
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/fig_tells.pdf}
 \caption{With tells (balanced accuracy, core, E4, E7) vs.\ buried (detection, E8).}\end{subfigure}\hfill
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/fig_invent.pdf}
-\caption{E8 reviews with a wrong claim, by target version.}\end{subfigure}
+\caption{E8 reviews with a wrong claim, by target version (as judged; see Table~\ref{tab:rates}).}\end{subfigure}
 \caption{Hard mode (E8), models with at least 10 E8 reviews. (a)~Hiding the symptom lowers detection
 for weaker models only. (b)~On already-correct code most models still report a problem.}
 \label{fig:e8}
@@ -393,7 +393,11 @@ would have reported eight nearly perfect reviewers.
 critique task, with two or three runs per cell; intervals are wide and the open-model extension cells
 from Groq rest on 1--13 reviews. Defect families and football models are confounded (all leakage cases
 are xG, all label cases are VAEP). Labels come from LLM judges of the same family as two reviewers, with
-a third-model tie-break and only a few human sanity checks, not a human coding sample. Claude helped
+a third-model tie-break. Human checking was lighter than ideal but did take place: the researcher
+inspected judge labels in targeted checks, which led to the shoot-out correction of the judge
+references, decided the rule for disputed labels, and audited Opus's flagged E8 reviews, which corrected
+one label. A larger human-coded sample would make the wrong-claim measure firmer, because the judges
+agree least on it. Claude helped
 construct the cases and is also a reviewer. One core case (B1-1) is latent on real data. Packets are
 short and curated, and real reviews involve larger code bases. Sampling settings are provider defaults,
 so results describe configured systems. E9, a pre-registered test of one prompt sentence against
